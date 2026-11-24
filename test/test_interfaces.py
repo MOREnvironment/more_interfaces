@@ -18,7 +18,8 @@ ALL_TYPES = sorted([f"more_interfaces/msg/{p.stem}" for p in (SHARE / "msg").glo
                    + [f"more_interfaces/srv/{p.stem}" for p in (SHARE / "srv").glob("*.srv")]
                    + [f"more_interfaces/action/{p.stem}" for p in (SHARE / "action").glob("*.action")])
 # The interfaces older than the vehicle contract are not under the naming and comment tests.
-OLDER = {"AllocatorResponse", "FinsResponse", "IMU", "QuaternionNed", "ThrusterResponse", "CalibrateIMU"}
+OLDER = {"AllocatorResponse", "FinsResponse", "IMU", "QuaternionNed", "ThrusterResponse", "CalibrateIMU",
+         "BridgeLinkStatus", "CommandRefused", "FleetRegistry", "FleetSystem"}
 
 
 def resolve(type_name):
@@ -90,12 +91,11 @@ def test_round_trip(type_name):
 
 
 def test_round_trip_keeps_nan_and_infinity():
-    m = get_message("more_interfaces/msg/Maneuver")()
-    m.start_z, m.duration, m.timeout = math.nan, math.inf, math.inf
-    m.position.altitude = math.nan
-    back = deserialize_message(serialize_message(m), type(m))
-    assert math.isnan(back.start_z) and math.isinf(back.duration) and math.isinf(back.timeout) and math.isnan(back.position.altitude)
-
+    cls = get_message("more_interfaces/msg/GoToPoint")
+    m = cls()
+    m.x, m.y, m.z, m.speed = math.nan, math.inf, -math.inf, math.nan
+    back = deserialize_message(serialize_message(m), cls)
+    assert math.isnan(back.x) and math.isinf(back.y) and math.isinf(back.z) and math.isnan(back.speed)
 
 
 def test_range_measurement_keeps_validity_pose_beam_and_range():

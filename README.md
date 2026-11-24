@@ -1,13 +1,13 @@
 # ✉️ MORE Interfaces
 
-`more_interfaces` is a ROS 2 interface package that extends the standard [`common_interfaces`](https://github.com/ros2/common_interfaces) and other generic ROS 2 interface packages with **maritime-specific** messages, services, and actions.
+`more_interfaces` is the one ROS 2 interface package of the project. It holds messages, services and actions only (no code, no topic names) and
+adds to the standard [`common_interfaces`](https://github.com/ros2/common_interfaces) every custom type the project needs and standard ROS 2 does not have:
 
-The goal is not to duplicate existing ROS 2 interfaces for poses, paths, routes, or maps, but to add the missing pieces needed for:
+- the vehicle API: the orders a vehicle takes and the reports it gives, generated from the simulation library (do not edit by hand);
+- maritime sensing: ranges, water column, sonar, acoustic positioning and acoustic link events, IMU and actuator responses;
+- bridge diagnostics: the status messages of the bridge between ROS 2 and a vehicle's own protocol.
 
-- AUV / ASV / USV operations
-- Underwater navigation and acoustic sensing
-- Maritime mission planning and execution
-- Multi-vehicle cooperative missions in marine environments
+It builds on ROS 2 Jazzy and Lyrical.
 
 ## Table of contents
 
@@ -19,7 +19,7 @@ The goal is not to duplicate existing ROS 2 interfaces for poses, paths, routes,
 - [4. Use the package](#4-use-the-package)
   - [4.1. Check the interfaces](#41-check-the-interfaces)
   - [4.2. Using the messages in your own code](#42-using-the-messages-in-your-own-code)
-- [5. The vehicle contract](#5-the-vehicle-contract)
+- [5. Type groups](#5-type-groups)
 - [6. Build and test in Docker](#6-build-and-test-in-docker)
 - [7. Planned maritime-specific interfaces](#7-planned-maritime-specific-interfaces)
 - [8. Existing ROS 2 interfaces](#8-existing-ros-2-interfaces)
@@ -33,11 +33,15 @@ The repository follows the usual ROS 2 interface layout:
 more_interfaces/
 ├── CMakeLists.txt
 ├── package.xml
-├── msg/        # Maritime-specific message definitions 
-├── srv/        # Maritime-specific service definitions 
-└── action/     # Maritime-specific action definitions 
-└── docker/     # build and test environment (ROS 2 Lyrical)
-└── test/       # round-trip tests of every message and service
+├── msg/        # message definitions (generated and hand-written)
+├── srv/        # service definitions (vehicle API)
+├── action/     # action definitions
+├── cmake/      # interface_files.cmake: the list of generated files (written by the generator)
+├── doc/        # lists written by the generator (metadata gaps, optional fields)
+├── tools/      # generate_interfaces.py: the vehicle-API generator
+├── test/       # round-trip tests of every type; tests of the generator
+├── docker/     # build and test environment (ROS 2 Lyrical)
+└── GENERATED_FROM   # library version and commit the generated files come from
 ```
 
 ## 2. Prerequisites
@@ -181,34 +185,61 @@ Then include the header:
 ```
 
 
-## 5. The vehicle contract
+## 5. Type groups
 
-A vehicle, real or simulated, is described to its clients by one contract under `/<vehicle>/`: standard ROS types where one fits and the
-interfaces below where none does. Plans are geodetic (WGS-84, degrees), states are metres about the run's fixed datum, a value that is not
-available is NaN, and every commanding request carries a `CommandAuth` block.
+### Vehicle API (generated, do not edit by hand)
 
-| Group | Interfaces |
-|---|---|
-| Navigation and status | `WaterColumn`, `VehicleMode`, `PartState`, `PartStateArray`, `Limits`, `AbortEvent` |
-| Plan family | `Maneuver`, `PartAction`, `Setting`, `PlanTransition`, `PlanState`, `PlanSummary`, `PlanList`; services `StorePlan`, `StartPlan`, `StopPlan`, `QueryPlan` |
-| External-control family | services `SetCourseSpeed`, `SetLeg`, `SetStation`, `SetStationRadii` |
-| Payloads and sensors | `PayloadState`, `RangeInterval`, `RangeMeasurement`, `SwathFootprint`, `SonarInfo`; service `SetPayload` |
-| Communication and acoustics | `TextMessage`, `TxStatus`, `AcousticLinkEvent`, `UsblFix`; service `SendText` |
-| Commands | `CommandAuth`, `CommandResult`; service `Abort` |
-| Host monitoring | `RuntimeStats`, `ConsumerLatency`, `SyncAck` |
+64 messages, 4 services (`SendOrder`, `CheckOrder`, `ValidateOrder`, `Describe`) and 1 action (`ExecutePlan`, definition only), written by
+`tools/generate_interfaces.py` from the order and report classes of the simulation library `more_generic_models`. The files of this group are the ones
+listed in `cmake/interface_files.cmake`.
 
-The contract itself (the table of names, types, QoS, minimum rates and frames, a checker for a live topic and service list, command
-authentication and a conformance suite that any host can be run against) is the package `vehicle_contract`, in its own repository; it builds
-against this one.
+- One message per order, manoeuvre and report class of the library, field names unchanged. Reports carry
+  `std_msgs/Header header`, `uint64 stream_seq` and `float64 t` (the exact sample instant), then the library's fields.
+- Unions `Maneuver` and `Order`: a `kind` string and one `<Type>[<=1]` member per class (rosidl has no polymorphism or recursion). `ValidateOrder` holds
+  any order, so it is a service and not a member of `Order`.
+- Records and entries: `PartAction`; a tuple entry of the library is a generated message named by the CamelCase of its entry names (`NorthEast`); a
+  mapping's entry is `KeyValue` or `KeyText`.
+- Values are the library's: positions NED about the scenario origin, body vectors FRD, angles in rad, time in s. Units and frames are in the field comments.
+  A field whose library default is NaN or inf is an optional field, a bounded array of at most one value (`float64[<=1]`); empty means the library's
+  default (`doc/unrepresentable_defaults.txt`). Fields without library metadata say `GAP` in the comment (`doc/metadata_gaps.txt`).
+
+Regenerate with the library installed (the version is in `tools/requirements.txt`):
+
+```bash
+python tools/generate_interfaces.py           # write msg/, srv/, action/, cmake/, doc/, GENERATED_FROM
+python tools/generate_interfaces.py --check   # write nothing; exit 1 when a committed file differs
+```
+
+The library's version is read from the `pyproject.toml` beside the imported package; its commit from `MGM_COMMIT` or from git. To generate from a commit
+without touching the library's checkout: `git -C <library> archive <commit> | tar -x -C <dir>`, then
+`MGM_COMMIT=<commit> PYTHONPATH=<dir> python tools/generate_interfaces.py`. The generator only writes and removes the files it listed itself; the
+hand-written files are never touched.
+
+### Maritime sensing (hand-written)
+
+`WaterColumn`, `RangeMeasurement`, `RangeInterval`, `SwathFootprint`, `SonarInfo`, `UsblFix`, `AcousticLinkEvent`, `TxStatus`, `TextMessage`, `IMU`,
+`QuaternionNed`, `AllocatorResponse`, `FinsResponse`, `ThrusterResponse`, `RuntimeStats`, `ConsumerLatency`; action `CalibrateIMU`.
+
+### Bridge diagnostics (hand-written)
+
+`BridgeLinkStatus`, `CommandRefused`, `FleetRegistry`, `FleetSystem`: the status and refusal messages of the bridge between ROS 2 and a vehicle's own protocol.
+
+### Where the contract lives
+
+The contract (the table of topic and service names with types, QoS and rates, the loader, the conformance suite and the standard-topics node) is not in
+this package. It is the repository `more_vehicle_contract`. This package only defines types and publishes nothing.
 
 ## 6. Build and test in Docker
 
 ```bash
 docker/run.sh build      # the image (ROS 2 Lyrical, pinned by digest)
 docker/run.sh test       # colcon build, then the tests: every message and service round-trips through the serialisation
+
+The generator tests need the simulation library the interfaces are generated from. With the library importable, enable them with
+`colcon build --packages-select more_interfaces --cmake-args -DMORE_INTERFACES_GENERATOR_TESTS=ON`, or run `pytest test/test_consistency.py test/test_defaults.py test/test_metadata.py`.
 ```
 
-The build and the tests were run on ROS 2 Lyrical Luth; the interfaces use only standard types, so Jazzy builds them as well, but that is not tested.
+The package is built and tested on ROS 2 Jazzy and on ROS 2 Lyrical Luth; the interfaces use only standard types.
 The source is mounted read-only and built into a cache folder (`CACHE_DIR`, default `~/.cache/more_interfaces_build`); nothing is installed on the host.
 
 ## 7. Planned maritime-specific interfaces
