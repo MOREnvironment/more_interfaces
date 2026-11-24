@@ -11,75 +11,43 @@ find_package(rosidl_default_generators REQUIRED)
 find_package(builtin_interfaces REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
-find_package(sensor_msgs REQUIRED)
 find_package(geographic_msgs REQUIRED)
 
-set(msg_files
-  "msg/AbortEvent.msg"
+# Vehicle API: written by tools/generate_interfaces.py together with the files themselves (do not edit by hand).
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/interface_files.cmake)
+
+# Maritime sensing and the bridge diagnostics: written by hand.
+set(HAND_WRITTEN_FILES
   "msg/AcousticLinkEvent.msg"
   "msg/AllocatorResponse.msg"
   "msg/BridgeLinkStatus.msg"
-  "msg/CommandAuth.msg"
   "msg/CommandRefused.msg"
-  "msg/CommandResult.msg"
   "msg/ConsumerLatency.msg"
   "msg/FinsResponse.msg"
   "msg/FleetRegistry.msg"
   "msg/FleetSystem.msg"
   "msg/IMU.msg"
-  "msg/Limits.msg"
-  "msg/Maneuver.msg"
-  "msg/PartAction.msg"
-  "msg/PartState.msg"
-  "msg/PartStateArray.msg"
-  "msg/PayloadState.msg"
-  "msg/PlanList.msg"
-  "msg/PlanState.msg"
-  "msg/PlanSummary.msg"
-  "msg/PlanTransition.msg"
   "msg/QuaternionNed.msg"
-  "msg/RangeMeasurement.msg"
   "msg/RangeInterval.msg"
+  "msg/RangeMeasurement.msg"
   "msg/RuntimeStats.msg"
-  "msg/Setting.msg"
   "msg/SonarInfo.msg"
   "msg/SwathFootprint.msg"
-  "msg/SyncAck.msg"
   "msg/TextMessage.msg"
   "msg/ThrusterResponse.msg"
   "msg/TxStatus.msg"
   "msg/UsblFix.msg"
-  "msg/VehicleMode.msg"
   "msg/WaterColumn.msg"
-)
-
-set(srv_files
-  "srv/Abort.srv"
-  "srv/QueryPlan.srv"
-  "srv/SendText.srv"
-  "srv/SetCourseSpeed.srv"
-  "srv/SetLeg.srv"
-  "srv/SetPayload.srv"
-  "srv/SetStation.srv"
-  "srv/SetStationRadii.srv"
-  "srv/StartPlan.srv"
-  "srv/StopPlan.srv"
-  "srv/StorePlan.srv"
-)
-
-set(action_files
   "action/CalibrateIMU.action"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}
-  ${msg_files}
-  ${srv_files}
-  ${action_files}
+  ${INTERFACE_FILES}
+  ${HAND_WRITTEN_FILES}
   DEPENDENCIES
     builtin_interfaces
     std_msgs
     geometry_msgs
-    sensor_msgs
     geographic_msgs
 )
 
@@ -92,6 +60,15 @@ if(BUILD_TESTING)
   set(ament_cmake_pep257_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
   ament_add_pytest_test(test_interfaces test/test_interfaces.py)
+
+  # The generator tests need the installed simulation library the interfaces are generated from (see README).
+  option(MORE_INTERFACES_GENERATOR_TESTS "Run the tests of tools/generate_interfaces.py" OFF)
+  if(MORE_INTERFACES_GENERATOR_TESTS)
+    foreach(generator_test consistency defaults metadata)
+      ament_add_pytest_test(generator_${generator_test} ${CMAKE_CURRENT_SOURCE_DIR}/test/test_${generator_test}.py
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/test)
+    endforeach()
+  endif()
 endif()
 
 ament_export_dependencies(
@@ -99,7 +76,6 @@ ament_export_dependencies(
   builtin_interfaces
   std_msgs
   geometry_msgs
-  sensor_msgs
   geographic_msgs
 )
 
