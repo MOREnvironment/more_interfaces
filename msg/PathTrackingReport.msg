@@ -7,8 +7,8 @@
 # length minus along-track, over the leg's commanded speed; 0 when finished, NaN with no speed) and ``near_end`` (the vehicle is
 # inside the leg's end radius). Issued only while a route is followed.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 std_msgs/Header header  # stamp = t rounded to ns; frame_id map_ned for positions
 uint64 stream_seq  # publication counter per vehicle across all report types (restores the drain order)
 float64 t  # unit: s; the sample instant on the scenario clock, exactly

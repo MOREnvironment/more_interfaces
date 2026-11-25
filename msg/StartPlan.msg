@@ -4,8 +4,8 @@
 # ``calibration_time`` s first. A ``plan_id`` that is not stored is refused (``not_stored``); the refusal leaves the running plan
 # untouched. Design choice: the as-built software stops the running plan first and then reports failure.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 Maneuver[] maneuvers  # unit: record; manoeuvre orders of this family, or their dicts
 bool calibrate false  # unit: flag
 string plan_id  # unit: id

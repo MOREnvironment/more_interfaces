@@ -2,7 +2,7 @@
 # Abort: the vehicle stops what it does and releases. ``reason`` is the text the ``AbortReport`` carries; ``source`` a label the
 # sender chooses, which comes back in the ``AbortReport``.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 string reason "abort order"  # unit: text
 string source  # unit: id

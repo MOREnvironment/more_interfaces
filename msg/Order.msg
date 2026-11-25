@@ -2,8 +2,8 @@
 # One order: exactly one member is set, named by kind. ValidateOrder is a service of its own (an order that holds any order cannot
 # be a member).
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 string kind  # the class name of the member that is set
 Abort[<=1] abort
 Brake[<=1] brake

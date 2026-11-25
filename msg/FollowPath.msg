@@ -2,8 +2,8 @@
 # The waypoints ``points`` ([[x, y, z, speed], ...], z in ``z_mode``) in order; the vehicle first goes from where it is to the
 # first one.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 string maneuver_id  # unit: id
 float64[<=1] timeout  # optional: empty = unbounded (no bound: a time that never runs out, a limit nothing enforces); send one value to set it. MGM default inf; unit: s
 PartAction[] start_actions  # unit: record; PartAction records

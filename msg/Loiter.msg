@@ -2,8 +2,8 @@
 # Circulate about (x, y) at the vertical reference z (in ``z_mode``) with ``radius`` m and ``direction`` (``ORBIT_DIRECTIONS``) at
 # ``speed``; ends ``duration`` s (inf: never) after the vehicle first circulates.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 string maneuver_id  # unit: id
 float64[<=1] timeout  # optional: empty = unbounded (no bound: a time that never runs out, a limit nothing enforces); send one value to set it. MGM default inf; unit: s
 PartAction[] start_actions  # unit: record; PartAction records

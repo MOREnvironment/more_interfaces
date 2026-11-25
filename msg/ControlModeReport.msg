@@ -2,8 +2,8 @@
 # ``mode``: the mode word of the box; ``order_id``: the id ``send`` gave the order that set the mode now in force (0: DRIFT, or
 # the order was a scripted one, which has no id). A box has no plan, so this order is the identity of what it does.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 std_msgs/Header header  # stamp = t rounded to ns; frame_id map_ned for positions
 uint64 stream_seq  # publication counter per vehicle across all report types (restores the drain order)
 float64 t  # unit: s; the sample instant on the scenario clock, exactly

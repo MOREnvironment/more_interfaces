@@ -7,5 +7,5 @@
 # order; there the dead-man is fed only by sending a command again. This order is added so a client can keep a vehicle running
 # without resending its command.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.

@@ -2,8 +2,8 @@
 # What a manoeuvre asks of a part of the vehicle at its start or end: switch ``part`` on or off (``active``) with ``settings``
 # (name -> value).
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 string part  # unit: id
 bool active true  # unit: flag
 KeyText[] settings  # open mapping: values of any type, carried as text (their type is lost); unit: record; name (str) -> value (any; nothing reads it, a manoeuvre's part actions have no effect yet; the stored and queried plan copies convert numbers to float)

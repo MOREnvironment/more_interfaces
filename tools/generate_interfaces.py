@@ -3,7 +3,7 @@
 
 The library (``more_generic_models``) is imported as an installed package; its version is stated in every generated file. The output is
 deterministic: the same classes give the same bytes. ``python tools/generate_interfaces.py`` writes ``msg/``, ``srv/``, ``action/`` and
-``doc/metadata_gaps.txt`` and the stamp ``GENERATED_FROM``; ``--check`` writes nothing and fails when a committed file differs.
+the stamp ``GENERATED_FROM`` (the library version); ``--check`` writes nothing and fails when a committed file differs.
 
 Field types are read from the library's declaration alone: the field's annotation (``float``, ``int``, ``bool``, ``str``, ``tuple[str, ...]``,
 ``tuple[tuple[str, float], ...]``, ``dict[str, float]``, a dataclass) or, where Python cannot say it, the ``elements`` entry of the field's metadata
@@ -14,10 +14,9 @@ A field whose default is NaN or inf becomes an optional field (see ``UNSET_TEXT`
 default is all NaN, or None, is ``float64[<=N]``, empty = that default, otherwise the full array. What an empty field means is the field's ``when_unset``;
 where the library gives none, the comment says so.
 Units, frames and notes are read from the field's ``metadata`` (``unit``, ``frame``, ``doc``) when the library gives them and go into the field comment;
-a value the library states as ``unknown`` / ``mixed`` / ``record`` is written as given and listed in ``doc/metadata_gaps.txt`` as stated unknown by the
+a value the library states as ``unknown`` / ``mixed`` / ``record`` is written as given and listed in the report ``metadata_gaps.txt`` (``--report-dir``) as stated unknown by the
 library. Where the library gives no metadata at all, the comment carries the marker ``GAP`` and the field is listed there as missing.
-The version of the library is read from the ``pyproject.toml`` next to the imported package, its commit from the environment variable ``MGM_COMMIT``
-(or from git when the package sits in a checkout).
+The version of the library is read from the ``pyproject.toml`` next to the imported package, else from the installed distribution.
 """
 from __future__ import annotations
 
@@ -27,7 +26,6 @@ import importlib
 import importlib.metadata
 import math
 import re
-import subprocess
 import sys
 import textwrap
 from pathlib import Path
@@ -48,8 +46,9 @@ UNSET_TEXT = {
 }
 NO_MEANING = "the library declares no meaning for this default"
 NO_MEANING_FIELDS = []
+REPORTS = {}      # the lists of what the library leaves unstated: written only on request (--report-dir), not part of the package
 
-FRAME_NOTE = ("Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north "
+FRAME_NOTE = ("Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north "
               "clockwise, time in s on the scenario clock.")
 STAMP_FIELDS = (("std_msgs/Header", "header"), ("uint64", "stream_seq"), ("float64", "t"))
 SCALARS = {float: "float64", int: "int64", bool: "bool", str: "string"}
@@ -70,8 +69,15 @@ def ascii_text(s: str) -> str:
     return s.encode("ascii", "replace").decode()
 
 
+# Wording of the library's class texts that names a person or a source; the interface files carry the neutral form.
+NEUTRAL = ((re.compile(r"\(Fossen 2011, eqs\. 2\.18 and 2\.20-2\.23\)"), "(standard marine-craft kinematics)"),
+           (re.compile(r"\bFossen\b"), "marine-craft"))
+
+
 def comment(text: str, indent: str = "") -> list:
     text = ascii_text(" ".join(text.split()))
+    for pattern, neutral in NEUTRAL:
+        text = pattern.sub(neutral, text)
     return [f"{indent}# {ln}" for ln in textwrap.wrap(text, 128 - len(indent))] if text else []
 
 
@@ -112,20 +118,6 @@ def library_version() -> str:
         if m:
             return m.group(1)
     return importlib.metadata.version("more_generic_models")
-
-
-def library_commit() -> str:
-    """``MGM_COMMIT`` when set (a tree unpacked with ``git archive`` has no git data), else the commit of the checkout the library is read from."""
-    import os
-    if os.environ.get("MGM_COMMIT"):
-        return os.environ["MGM_COMMIT"]
-    try:
-        d = library_dir()
-        out = subprocess.run(["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "-C", str(d), "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True).stdout.strip()
-        return out + (" (modified tree)" if dirty else "")
-    except Exception:       # noqa: BLE001
-        return "unknown"
 
 
 def collect(mods, base, plan, surf):
@@ -353,6 +345,7 @@ def generate() -> dict:
     UNKNOWN.clear()
     OPTIONAL_FIELDS.clear()
     NO_MEANING_FIELDS.clear()
+    REPORTS.clear()
 
     ENTRIES.clear()
     REFERENCED.clear()
@@ -421,8 +414,8 @@ def generate() -> dict:
                 f"# more_generic_models {library}: {len(set(gaps))} missing, {len(unknown)} stated unknown by the library.\n"
                 "# missing (the library gives no metadata for the field):\n" + "\n".join(sorted(set(gaps))) + "\n"
                 "# stated unknown by the library (unit or frame is unknown, mixed or record):\n" + "\n".join(unknown) + "\n")
-    files["doc/metadata_gaps.txt"] = gap_text
-    files["doc/unrepresentable_defaults.txt"] = (
+    REPORTS["metadata_gaps.txt"] = gap_text
+    REPORTS["unrepresentable_defaults.txt"] = (
         "# Library defaults that a rosidl .msg cannot carry (NaN, inf): each such field is an optional field (a bounded array of at most one value, or at most\n"
         "# N for a vector), empty = the library's default. Generated.\n"
         f"# more_generic_models {library}: {len(set(OPTIONAL_FIELDS))} entries.\n" + "\n".join(sorted(set(OPTIONAL_FIELDS))) + "\n"
@@ -444,15 +437,16 @@ def committed_generated() -> set:
 
 
 def stamp() -> str:
-    return f"more_generic_models {library_version()}\ncommit {library_commit()}\n"
+    return f"more_generic_models {library_version()}\n"
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="write nothing; exit 1 when a committed file differs from a fresh generation")
+    ap.add_argument("--report-dir", help="also write the lists of unstated units, frames and defaults into this folder (outside the package)")
     a = ap.parse_args(argv)
     files = generate()
-    existing = committed_generated() | {"doc/metadata_gaps.txt", "doc/unrepresentable_defaults.txt", "cmake/interface_files.cmake"}
+    existing = committed_generated() | {"cmake/interface_files.cmake"}
     stale = sorted(existing - set(files))
     changed = sorted(p for p, t in files.items() if not (ROOT / p).exists() or (ROOT / p).read_text() != t)
     if a.check:
@@ -465,6 +459,10 @@ def main(argv=None):
         (ROOT / p).parent.mkdir(exist_ok=True)
         (ROOT / p).write_text(t)
     (ROOT / "GENERATED_FROM").write_text(stamp())
+    if a.report_dir:
+        Path(a.report_dir).mkdir(parents=True, exist_ok=True)
+        for name, text in REPORTS.items():
+            (Path(a.report_dir) / name).write_text(text)
     print(f"wrote {len(files)} files from more_generic_models {library_version()}")
     return 0
 

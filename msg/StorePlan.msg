@@ -3,8 +3,8 @@
 # pairs: the destination starts when the source is done) from ``start_maneuver_id`` (empty: the first). With no transitions the
 # manoeuvres run in the order given. Answered by a ``PlanStoreReply``.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 string plan_id  # unit: id
 Maneuver[] maneuvers  # unit: record; manoeuvre orders
 SourceDestination[] transitions  # unit: id; ((source maneuver_id, destination maneuver_id), ...)
