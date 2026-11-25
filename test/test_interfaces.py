@@ -62,7 +62,11 @@ def fill(msg, counter):
         counter[0] += 1
         i = counter[0]
         if t.startswith("sequence<"):
-            setattr(msg, name, [make(t[9:-1], i + k, counter) for k in range(2)])
+            inner, count = t[9:-1], 2
+            if ", " in inner:                      # a bounded sequence, e.g. an optional field: sequence<double, 1>
+                inner, bound = inner.rsplit(", ", 1)
+                count = min(count, int(bound))
+            setattr(msg, name, [make(inner, i + k, counter) for k in range(count)])
         elif t.endswith("]"):
             setattr(msg, name, [make(t[:t.index("[")], i + k, counter) for k in range(len(getattr(msg, name)))])
         else:
@@ -149,8 +153,17 @@ def test_water_column_altitude_nan_means_no_measurement():
 FORBIDDEN = re.compile(r"imc|dune|neptus|vsim|lsts|mss|fossen|evologics|marie|grethe|otter|remus", re.I)
 
 
+def generated_names():
+    listing = (Path(__file__).resolve().parent.parent / "cmake" / "interface_files.cmake")
+    if not listing.exists():
+        return set()
+    return {Path(m).stem for m in re.findall(r'list\(APPEND INTERFACE_FILES "([^"]+)"\)', listing.read_text())}
+
+
 def new_files():
-    return [p for p in list((SHARE / "msg").glob("*.msg")) + list((SHARE / "srv").glob("*.srv")) if p.stem not in OLDER]
+    """The hand-written maritime interfaces (the generated vehicle API has its own word test in test_consistency.py)."""
+    skip = OLDER | generated_names()
+    return [p for p in list((SHARE / "msg").glob("*.msg")) + list((SHARE / "srv").glob("*.srv")) if p.stem not in skip]
 
 
 def test_names_and_contents_carry_no_source_vendor_vehicle_or_protocol_words():
