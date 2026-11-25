@@ -69,9 +69,8 @@ def ascii_text(s: str) -> str:
     return s.encode("ascii", "replace").decode()
 
 
-# Wording of the library's class texts that names a person or a source; the interface files carry the neutral form.
-NEUTRAL = ((re.compile(r"\(Fossen 2011, eqs\. 2\.18 and 2\.20-2\.23\)"), "(standard marine-craft kinematics)"),
-           (re.compile(r"\bFossen\b"), "marine-craft"))
+# Wording of the library's class texts that cites a person and a year; the interface files carry the neutral form.
+NEUTRAL = ((re.compile(r"\((?:[A-Z][A-Za-z-]+ )+\d{4}[^)]*\)"), "(standard kinematics)"),)
 
 
 def comment(text: str, indent: str = "") -> list:

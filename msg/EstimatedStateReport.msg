@@ -2,7 +2,7 @@
 # ``eta`` (6,) NED and ``nu`` (6,) BODY FRD of the navigation estimate; ``altitude`` (m): the vertical distance to the seabed that
 # the vehicle's own sensor measured (positive up from the seabed), NaN when no valid measurement is available. Never the truth.
 # ``velocity_ned`` (3,) (m/s, north, east, down): the linear velocity of the estimate over ground in NED, ``R_bn(Theta) nu[:3]``
-# (standard marine-craft kinematics), from the estimate's attitude and body velocity.
+# (standard kinematics), from the estimate's attitude and body velocity.
 #
 # Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
 # in s on the scenario clock.
