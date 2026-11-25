@@ -2,10 +2,10 @@
 # ``eta`` (6,) NED and ``nu`` (6,) BODY FRD of the navigation estimate; ``altitude`` (m): the vertical distance to the seabed that
 # the vehicle's own sensor measured (positive up from the seabed), NaN when no valid measurement is available. Never the truth.
 # ``velocity_ned`` (3,) (m/s, north, east, down): the linear velocity of the estimate over ground in NED, ``R_bn(Theta) nu[:3]``
-# (Fossen 2011, eqs. 2.18 and 2.20-2.23), from the estimate's attitude and body velocity.
+# (standard marine-craft kinematics), from the estimate's attitude and body velocity.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 std_msgs/Header header  # stamp = t rounded to ns; frame_id map_ned for positions
 uint64 stream_seq  # publication counter per vehicle across all report types (restores the drain order)
 float64 t  # unit: s; the sample instant on the scenario clock, exactly

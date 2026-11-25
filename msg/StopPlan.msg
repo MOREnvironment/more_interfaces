@@ -3,7 +3,7 @@
 # running was started by the order of that id (the id ``send`` returned for the start, also carried by every ``PlanStateReport``
 # and ``VehicleModeReport`` of the plan). Given both, both must match; otherwise the order is refused with the code ``state``.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 string plan_id  # unit: id
 uint32 order_id  # unit: id

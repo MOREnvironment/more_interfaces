@@ -1,8 +1,8 @@
-"""Defaults of the library in the interface. A NaN or inf default cannot be a .msg default (rosidl reads it with ``ast.literal_eval``: shown 2026-11-21 on
-jazzy), so such a field is an OPTIONAL field (decided 2026-11-22): ``float64[<=1] name``, empty = the library's default; an array whose default is all
+"""Defaults of the library in the interface. A NaN or inf default cannot be a .msg default (rosidl reads it with ``ast.literal_eval`` on
+jazzy), so such a field is an OPTIONAL field: ``float64[<=1] name``, empty = the library's default; an array whose default is all
 NaN is ``float64[<=N]``, empty = all NaN, else exactly N values. The comment of the field states the default and what empty means.
 
-(1) Text: every NaN / inf default of the library is such a field, listed in ``doc/unrepresentable_defaults.txt``, its comment states the library's default,
+(1) Text: every NaN / inf default of the library is such a field, listed in the generator's report ``unrepresentable_defaults.txt``, its comment states the library's default,
 and no .msg carries a nan / inf literal. (2) Built messages (skipped only when the package is not importable, i.e. outside colcon): every optional field is
 empty when unset and every other default equals the library's.
 """
@@ -61,7 +61,8 @@ def _text(d):
 
 
 def test_every_nan_and_inf_default_is_an_optional_field_with_the_libraries_default_stated(generator):
-    listed = (generator.ROOT / "doc" / "unrepresentable_defaults.txt").read_text()
+    generator.generate()
+    listed = generator.REPORTS["unrepresentable_defaults.txt"]
     kinds, n = set(), 0
     for name, f, d in _nonfinite(generator):
         line = _msg_line(generator, name, f.name)

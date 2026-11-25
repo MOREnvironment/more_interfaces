@@ -6,8 +6,8 @@
 # infinite duration gives NaN in some manoeuvres and ``inf`` in Brake and HoldSetpoint). ``order_id``: the id ``send`` gave the
 # order whose plan runs now (0: no plan runs, or it was started by a scripted order, which has no id).
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 std_msgs/Header header  # stamp = t rounded to ns; frame_id map_ned for positions
 uint64 stream_seq  # publication counter per vehicle across all report types (restores the drain order)
 float64 t  # unit: s; the sample instant on the scenario clock, exactly

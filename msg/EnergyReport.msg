@@ -2,8 +2,8 @@
 # The remaining usable energy of the vehicle's own energy sensor: ``state_of_charge`` as a fraction 0..1 (NaN: no valid reading)
 # and ``confidence`` as a fraction 0..1 (NaN: the sensor gives none).
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 std_msgs/Header header  # stamp = t rounded to ns; frame_id map_ned for positions
 uint64 stream_seq  # publication counter per vehicle across all report types (restores the drain order)
 float64 t  # unit: s; the sample instant on the scenario clock, exactly

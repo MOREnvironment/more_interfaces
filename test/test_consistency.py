@@ -15,6 +15,11 @@ def test_committed_files_equal_a_fresh_generation(generator):
     assert not differing and not stale, f"differ from a fresh generation: {differing}; committed but no longer generated: {stale}"
 
 
+def test_installed_library_is_the_version_the_files_were_generated_from(generator):
+    stamped = (ROOT / "GENERATED_FROM").read_text().split()[-1]
+    assert generator.library_version() == stamped, "install the library version named in GENERATED_FROM, or regenerate and commit"
+
+
 def test_every_order_and_report_has_a_message(generator):
     mods, base, plan, surf = generator.load_library()
     orders, reports, maneuvers = generator.collect(mods, base, plan, surf)

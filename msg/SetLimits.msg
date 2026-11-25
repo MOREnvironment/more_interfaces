@@ -5,8 +5,8 @@
 # configured bound, that is not finite or lies outside its bound, and an order that names no limit. Taken limits are judged from
 # the next sample and the vehicle then issues a ``LimitsReport``.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 float64[<=1] max_depth  # optional: empty = unchanged (the setting is left as it is); send one value to set it. MGM default nan; unit: m; frame: depth_down
 float64[<=1] min_altitude  # optional: empty = unchanged (the setting is left as it is); send one value to set it. MGM default nan; unit: m; frame: seabed_up
 float64[<=1] max_altitude  # optional: empty = unchanged (the setting is left as it is); send one value to set it. MGM default nan; unit: m; frame: seabed_up

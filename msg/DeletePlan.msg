@@ -2,6 +2,6 @@
 # Delete the stored plan ``plan_id``. Refused (``OrderReply``) when no plan of that id is stored. A plan that runs from it keeps
 # running: it was copied when it started.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 string plan_id  # unit: id

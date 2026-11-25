@@ -4,8 +4,8 @@
 # (``order_refused``, ``health_changed``, ``abort``, ``plan_state``), ``text`` the text of it. Issued for a refused order, a
 # change of a monitor's or payload's health, an abort and a change of the plan's state (when the API's ``report_events`` is on).
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
 std_msgs/Header header  # stamp = t rounded to ns; frame_id map_ned for positions
 uint64 stream_seq  # publication counter per vehicle across all report types (restores the drain order)
 float64 t  # unit: s; the sample instant on the scenario clock, exactly

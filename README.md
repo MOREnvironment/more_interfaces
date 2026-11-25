@@ -37,11 +37,10 @@ more_interfaces/
 ├── srv/        # service definitions (vehicle API)
 ├── action/     # action definitions
 ├── cmake/      # interface_files.cmake: the list of generated files (written by the generator)
-├── doc/        # lists written by the generator (metadata gaps, optional fields)
 ├── tools/      # generate_interfaces.py: the vehicle-API generator
 ├── test/       # round-trip tests of every type; tests of the generator
 ├── docker/     # build and test environment (ROS 2 Lyrical)
-└── GENERATED_FROM   # library version and commit the generated files come from
+└── GENERATED_FROM   # library version the generated files come from
 ```
 
 ## 2. Prerequisites
@@ -201,19 +200,16 @@ listed in `cmake/interface_files.cmake`.
   mapping's entry is `KeyValue` or `KeyText`.
 - Values are the library's: positions NED about the scenario origin, body vectors FRD, angles in rad, time in s. Units and frames are in the field comments.
   A field whose library default is NaN or inf is an optional field, a bounded array of at most one value (`float64[<=1]`); empty means the library's
-  default (`doc/unrepresentable_defaults.txt`). Fields without library metadata say `GAP` in the comment (`doc/metadata_gaps.txt`).
+  default. Fields without library metadata say `GAP` in the comment. The generator can list both kinds with `--report-dir <folder>`; the lists are not part of the package.
 
 Regenerate with the library installed (the version is in `tools/requirements.txt`):
 
 ```bash
-python tools/generate_interfaces.py           # write msg/, srv/, action/, cmake/, doc/, GENERATED_FROM
+python tools/generate_interfaces.py           # write msg/, srv/, action/, cmake/, GENERATED_FROM
 python tools/generate_interfaces.py --check   # write nothing; exit 1 when a committed file differs
 ```
 
-The library's version is read from the `pyproject.toml` beside the imported package; its commit from `MGM_COMMIT` or from git. To generate from a commit
-without touching the library's checkout: `git -C <library> archive <commit> | tar -x -C <dir>`, then
-`MGM_COMMIT=<commit> PYTHONPATH=<dir> python tools/generate_interfaces.py`. The generator only writes and removes the files it listed itself; the
-hand-written files are never touched.
+The library's version is read from the `pyproject.toml` beside the imported package, else from the installed distribution. `GENERATED_FROM` and the header of every generated file state it. `test/test_consistency.py` regenerates from the installed library and requires the committed files to be identical, so the library at the version in `GENERATED_FROM` reproduces them exactly. The generator only writes and removes the files it listed itself; the hand-written files are never touched.
 
 ### Maritime sensing (hand-written)
 

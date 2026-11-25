@@ -2,5 +2,5 @@
 # Ask every part of the vehicle that judges or delivers something (its monitors and payloads) to report its state now: answered by
 # one ``PartStateReport`` per part, whether or not the API reports them periodically, after the ``OrderReply`` of this order.
 #
-# Frames (owner decision): positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from
-# north clockwise, time in s on the scenario clock.
+# Frames: positions NED about the scenario origin (x north, y east), body quantities FRD, angles in rad from north clockwise, time
+# in s on the scenario clock.
