@@ -188,7 +188,7 @@ Then include the header:
 
 ### Vehicle API (generated, do not edit by hand)
 
-64 messages, 4 services (`SendOrder`, `CheckOrder`, `ValidateOrder`, `Describe`) and 1 action (`ExecutePlan`, definition only), written by
+63 messages, 4 services (`SendOrder`, `CheckOrder`, `ValidateOrder`, `Describe`) and 1 action (`ExecutePlan`, definition only), written by
 `tools/generate_interfaces.py` from the order and report classes of the simulation library `more_generic_models`. The files of this group are the ones
 listed in `cmake/interface_files.cmake`.
 
@@ -198,9 +198,11 @@ listed in `cmake/interface_files.cmake`.
   any order, so it is a service and not a member of `Order`.
 - Records and entries: `PartAction`; a tuple entry of the library is a generated message named by the CamelCase of its entry names (`NorthEast`); a
   mapping's entry is `KeyValue` or `KeyText`.
-- Values are the library's: positions NED about the scenario origin, body vectors FRD, angles in rad, time in s. Units and frames are in the field comments.
-  A field whose library default is NaN or inf is an optional field, a bounded array of at most one value (`float64[<=1]`); empty means the library's
-  default. Fields without library metadata say `GAP` in the comment. The generator can list both kinds with `--report-dir <folder>`; the lists are not part of the package.
+- Values are the library's: positions are offsets about the reference the record states (`origin_lat`, `origin_lon`, `origin_alt` in a report; a required
+  `origin_lat`, `origin_lon` first in every position-bearing order), body vectors FRD, angles in rad, time in s. Units and frames are in the field comments.
+  In an order, a field whose library default is NaN or inf is an optional field, a bounded array of at most one value (`float64[<=1]`); empty means the
+  library's default. In a report there is no optional field: a plain `float64` or a fixed-size array, and absence is NaN (the one bounded array is the
+  covariance of a sensor reading, whose size follows the sensor kind). Fields without library metadata say `GAP` in the comment. The generator can list both kinds with `--report-dir <folder>`; the lists are not part of the package.
 
 Regenerate with the library installed (the version is in `tools/requirements.txt`):
 
@@ -209,7 +211,7 @@ python tools/generate_interfaces.py           # write msg/, srv/, action/, cmake
 python tools/generate_interfaces.py --check   # write nothing; exit 1 when a committed file differs
 ```
 
-The library's version is read from the `pyproject.toml` beside the imported package, else from the installed distribution. `GENERATED_FROM` and the header of every generated file state it. `test/test_consistency.py` regenerates from the installed library and requires the committed files to be identical, so the library at the version in `GENERATED_FROM` reproduces them exactly. The generator only writes and removes the files it listed itself; the hand-written files are never touched.
+The library's version is read from the `pyproject.toml` beside the imported package, else from the installed distribution, and followed by its commit (first 8 characters: the environment variable `MGM_COMMIT`, else the git checkout beside the package, else the installer's record). `GENERATED_FROM` and the header of every generated file state it. `test/test_consistency.py` regenerates from the installed library and requires the committed files to be identical, so the library at the version in `GENERATED_FROM` reproduces them exactly. The generator only writes and removes the files it listed itself; the hand-written files are never touched.
 
 ### Maritime sensing (hand-written)
 

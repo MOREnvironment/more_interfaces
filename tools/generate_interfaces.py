@@ -10,9 +10,11 @@ Field types are read from the library's declaration alone: the field's annotatio
 (``vector``, ``matrix``, ``square_matrix``, ``records``, ``any_order``, ``open_mapping``); orders come from ``base.order_types()``. A field that can be
 mapped by neither stops the generator (an MGM gap is reported, not worked around). A tuple entry gets a generated message named by its entry types
 (CamelCase of the library's ``entry_names``, ``NorthEast``) with those names as fields; a mapping's entry is ``KeyValue`` / ``KeyText``. An ``int`` is ``uint32`` when its unit is ``id``, else ``int64``.
-A field whose default is NaN or inf becomes an optional field (see ``UNSET_TEXT``): ``float64[<=1]``, empty = the library's default; an array whose
-default is all NaN, or None, is ``float64[<=N]``, empty = that default, otherwise the full array. What an empty field means is the field's ``when_unset``;
-where the library gives none, the comment says so.
+Absence differs by direction. In an order, a field whose default is NaN or inf is an optional field (see ``UNSET_TEXT``): ``float64[<=1]``, empty = the
+library's default; an array whose default is all NaN, or None, is ``float64[<=N]``, empty = that default, otherwise the full array. In a report
+there is no optional field: a float is a plain ``float64`` and a matrix a fixed-size array, absence is NaN (a report field of default None stops the
+generator: an MGM gap). What an absent value means is the field's ``when_unset``; where the library gives none, the comment says so. A field with no
+default (the order reference ``origin_lat``, ``origin_lon``) is never optional and keeps the library's field order.
 Units, frames and notes are read from the field's ``metadata`` (``unit``, ``frame``, ``doc``) when the library gives them and go into the field comment;
 a value the library states as ``unknown`` / ``mixed`` / ``record`` is written as given and listed in the report ``metadata_gaps.txt`` (``--report-dir``) as stated unknown by the
 library. Where the library gives no metadata at all, the comment carries the marker ``GAP`` and the field is listed there as missing.
@@ -42,7 +44,6 @@ UNSET_TEXT = {
     "unbounded": "unbounded (no bound: a time that never runs out, a limit nothing enforces)",
     "not_given": "not given (a vehicle that needs the value refuses the order and names the field, or uses its own)",
     "not_available": "not available (the vehicle has no value to report)",
-    "not_requested": "not requested (the API's configuration does not ask for the value, so it is left out)",
 }
 NO_MEANING = "the library declares no meaning for this default"
 NO_MEANING_FIELDS = []
@@ -70,13 +71,18 @@ def ascii_text(s: str) -> str:
 
 
 # Wording of the library's class texts that cites a person and a year; the interface files carry the neutral form.
-NEUTRAL = ((re.compile(r"\((?:[A-Z][A-Za-z-]+ )+\d{4}[^)]*\)"), "(standard kinematics)"),)
+NEUTRAL = ((re.compile(r"\((?:[A-Z][A-Za-z-]+ )+\d{4}[^)]*\)"), "(standard kinematics)"),
+           (re.compile(r",? (?:[A-Z][A-Za-z-]+ )+\d{4}(?:, (?:sections?|pp?\.) [^,;)]+)?(?=[,;.)])"), ""))
+
+
+def neutral_text(text: str) -> str:
+    for pattern, neutral in NEUTRAL:
+        text = pattern.sub(neutral, text)
+    return text
 
 
 def comment(text: str, indent: str = "") -> list:
-    text = ascii_text(" ".join(text.split()))
-    for pattern, neutral in NEUTRAL:
-        text = pattern.sub(neutral, text)
+    text = neutral_text(ascii_text(" ".join(text.split())))
     return [f"{indent}# {ln}" for ln in textwrap.wrap(text, 128 - len(indent))] if text else []
 
 
@@ -109,14 +115,40 @@ def library_dir() -> Path:
     return Path(importlib.import_module("more_generic_models").__file__).resolve().parent
 
 
+def library_commit() -> str:
+    """The first 8 characters of the library's commit: the environment variable ``MGM_COMMIT``, else the git checkout beside the imported package,
+    else the commit recorded by the installer, else empty."""
+    import json
+    import os
+    import subprocess
+    env = os.environ.get("MGM_COMMIT", "").strip()
+    if env:
+        return env[:8]
+    try:
+        out = subprocess.run(["git", "-C", str(library_dir().parent), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        if out:
+            return out[:8]
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    try:
+        text = importlib.metadata.distribution("more_generic_models").read_text("direct_url.json")
+        return json.loads(text).get("vcs_info", {}).get("commit_id", "")[:8] if text else ""
+    except (importlib.metadata.PackageNotFoundError, ValueError):
+        return ""
+
+
 def library_version() -> str:
-    """The version in the ``pyproject.toml`` beside the imported package (an unpacked tree), else the installed distribution's."""
+    """The version in the ``pyproject.toml`` beside the imported package (an unpacked tree), else the installed distribution's, followed by the
+    library's commit (``0.1.0 @ 8a8aafdf``) when it is known."""
+    version = None
     pp = library_dir().parent / "pyproject.toml"
     if pp.exists():
         m = re.search(r'^version\s*=\s*"([^"]+)"', pp.read_text(), re.M)
         if m:
-            return m.group(1)
-    return importlib.metadata.version("more_generic_models")
+            version = m.group(1)
+    version = version or importlib.metadata.version("more_generic_models")
+    commit = library_commit()
+    return f"{version} @ {commit}" if commit else version
 
 
 def collect(mods, base, plan, surf):
@@ -245,7 +277,7 @@ def unset_text(f, where, owner_name):
     return UNSET_TEXT[w]
 
 
-def field_lines(cls, gaps, skip=("t",), owner=None, unknown=None):
+def field_lines(cls, gaps, skip=("t",), owner=None, unknown=None, report=False):
     import typing
     unknown = UNKNOWN if unknown is None else unknown
     owner_name = owner or cls.__name__
@@ -272,7 +304,13 @@ def field_lines(cls, gaps, skip=("t",), owner=None, unknown=None):
             raise TypeError(f"{where}: a default factory on a scalar field")
         notes = []
         optional_array = (dval is None) or (isinstance(dval, np.ndarray) and not np.all(np.isfinite(dval)))
-        if optional_array:                    # None, or an all-NaN vector: empty = the library's default (the ros array is bounded)
+        if optional_array and report:         # a report has no optional field: the fixed array of NaN is the absence
+            if dval is None:
+                raise TypeError(f"{where}: a report field with default None (an MGM gap: a report states absence as NaN)")
+            meaning = unset_text(f, where, owner_name)
+            notes.append(f"absent: every entry NaN, {meaning}")
+            OPTIONAL_FIELDS.append(f"{owner_name}.{f.name}: {ros}, absent = NaN, {meaning}")
+        elif optional_array:                  # None, or an all-NaN vector: empty = the library's default (the ros array is bounded)
             n = ros[ros.index("[") + 1:-1].lstrip("<=") if "[" in ros and not ros.endswith("[]") else None
             if n is not None:
                 ros = f"float64[<={n}]"
@@ -282,7 +320,12 @@ def field_lines(cls, gaps, skip=("t",), owner=None, unknown=None):
             OPTIONAL_FIELDS.append(f"{owner_name}.{f.name}: {ros}, MGM default {shown}, empty = {meaning}")
         if shape_note:
             notes.append(shape_note)
-        if scalar and default is not None and ("nan" in default or "inf" in default):
+        if scalar and default is not None and ("nan" in default or "inf" in default) and report:
+            meaning = unset_text(f, where, owner_name)
+            notes.append(f"absent: {default}, {meaning}")
+            OPTIONAL_FIELDS.append(f"{owner_name}.{f.name}: {ros}, absent = {default}, {meaning}")
+            default = None
+        elif scalar and default is not None and ("nan" in default or "inf" in default):
             meaning = unset_text(f, where, owner_name)
             ros = "float64[<=1]"
             notes.append(f"optional: empty = {meaning}; send one value to set it. MGM default {default}")
@@ -295,7 +338,7 @@ def field_lines(cls, gaps, skip=("t",), owner=None, unknown=None):
         if frame and frame != "none":
             notes.append(f"frame: {frame}")
         if mdoc:
-            notes.append(" ".join(ascii_text(mdoc).split()))
+            notes.append(neutral_text(" ".join(ascii_text(mdoc).split())))
         for what, val in (("unit", unit), ("frame", frame)):
             if val in ("unknown", "mixed", "record"):
                 unknown.append(f"{owner_name}.{f.name}: {what} {val}")
@@ -359,7 +402,7 @@ def generate() -> dict:
         files[f"msg/{name}.msg"] = msg_text(name, doc_of(cls), order_fields[name], library)
 
     for name, cls in reports.items():
-        flds = field_lines(cls, gaps, skip=("t",))
+        flds = field_lines(cls, gaps, skip=("t",), report=True)
         if dataclasses.fields(cls)[0].name != "t":
             raise TypeError(f"{name}: first field is not t")
         extra = [("string", "child_frame_id", None, "frame of the body vectors, <vehicle>/base_link_fsd (FRD), set by the bridge")] if name == "EstimatedStateReport" else []

@@ -16,7 +16,7 @@ def test_committed_files_equal_a_fresh_generation(generator):
 
 
 def test_installed_library_is_the_version_the_files_were_generated_from(generator):
-    stamped = (ROOT / "GENERATED_FROM").read_text().split()[-1]
+    stamped = (ROOT / "GENERATED_FROM").read_text().removeprefix("more_generic_models ").strip()
     assert generator.library_version() == stamped, "install the library version named in GENERATED_FROM, or regenerate and commit"
 
 
