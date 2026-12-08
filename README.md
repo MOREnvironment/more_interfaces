@@ -37,9 +37,11 @@ more_interfaces/
 ├── srv/        # service definitions (vehicle API)
 ├── action/     # action definitions
 ├── cmake/      # interface_files.cmake: the list of generated files (written by the generator)
-├── tools/      # generate_interfaces.py: the vehicle-API generator; export_definition.py: the one-time export of the definition file
+├── tools/      # generate_interfaces.py: the vehicle-API generator; export_definition.py: the one-time export of the definition file;
+│               # record_type_hashes.py: writes type_hashes.yaml from a build and checks a build against it
 ├── test/       # round-trip tests of every type; tests of the generator
 ├── docker/     # build and test environment (ROS 2 Lyrical)
+├── type_hashes.yaml # the type hash of every type of this package, the same on every supported distribution
 └── GENERATED_FROM   # the contract commit and the sha256 of the definition file the generated files come from
 ```
 
@@ -152,6 +154,13 @@ ros2 interface show more_interfaces/msg/AllocatorResponse
 ```
 
 This should print the field definitions from the corresponding `.msg` file.
+
+To check a build against the recorded type hashes (ROS does not connect two ends whose hashes differ):
+
+```bash
+python3 tools/record_type_hashes.py --check      # reads the install found through AMENT_PREFIX_PATH; --share <dir> names another
+python3 tools/record_type_hashes.py              # writes type_hashes.yaml from the build (a deliberate change of a type)
+```
 
 ### 4.2. Using the messages in your own code
 
