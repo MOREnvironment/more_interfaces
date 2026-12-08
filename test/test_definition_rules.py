@@ -20,7 +20,7 @@ def test_an_optional_field_is_a_bounded_array_that_says_what_empty_means(d):
             n += 1
             assert a["meaning"] and (a["kind"] == "absent_array" or a["library_default"]), (m["name"], f["name"])
             assert "default" not in f, (m["name"], f["name"])
-            if "report" in m["roles"]:
+            if "report" in m["roles"] or m["roles"] == ["record"]:
                 assert a["kind"].startswith("absent"), (m["name"], f["name"])
                 assert not re.search(r"\[<=\d+\]$", f["type"]) or f["name"] == "covariance", (m["name"], f["name"], f["type"])
             else:
@@ -41,9 +41,9 @@ def test_a_report_starts_with_its_t_and_keeps_only_ros_side_fields_in_the_envelo
     for m in reports:
         assert m["fields"][0]["name"] == "t" and m["fields"][0].get("required"), m["name"]
         names = [f["name"] for f in m.get("envelope", [])]
-        assert names[:2] == ["header", "stream_seq"] and set(names) - {"header", "stream_seq", "child_frame_id"} == set(), m["name"]
+        assert names[:3] == ["header", "stream_seq", "session_id"] and set(names) - {"header", "stream_seq", "session_id", "child_frame_id"} == set(), m["name"]
         assert "t" not in names, m["name"]
-    assert [f.get("after") for f in next(m for m in reports if m["name"] == "EstimatedStateReport")["envelope"]] == [None, None, "t"]
+    assert [f.get("after") for f in next(m for m in reports if m["name"] == "EstimatedStateReport")["envelope"]] == [None, None, None, "t"]
     assert all(not m.get("envelope") for m in d["messages"] if "report" not in m["roles"])
 
 

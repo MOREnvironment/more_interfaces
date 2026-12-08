@@ -6,7 +6,6 @@ import sys
 
 from conftest import ROOT, definition_path, generated_interface_paths
 
-BASELINE = "9507ad6"       # the last commit whose types were generated from the simulation library
 FORBIDDEN = ("more_generic_models", "more_vehicle_contract", "more_transformations")
 
 
@@ -23,18 +22,6 @@ def test_types_from_the_exported_definition_are_byte_identical(generator, defini
     assert set(files) == committed, (sorted(set(files) - committed), sorted(committed - set(files)))
     differing = [p for p, text in sorted(files.items()) if _first_line_dropped((ROOT / p).read_text()) != _first_line_dropped(text)]
     assert not differing, differing
-
-
-def test_types_equal_the_ones_generated_from_the_simulation_library(generator, definition):
-    """Against the commit before the switch (read through git; skipped where the history has no such commit)."""
-    import pytest
-    if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", BASELINE], capture_output=True).returncode:
-        pytest.skip(f"commit {BASELINE} is not in this clone")
-    parsed, _ = generator.read_definition(definition)
-    files = generator.generate(parsed, "x")
-    for p, text in sorted(files.items()):
-        old = subprocess.run(["git", "-C", str(ROOT), "show", f"{BASELINE}:{p}"], capture_output=True, text=True, check=True).stdout
-        assert _first_line_dropped(old) == _first_line_dropped(text), p
 
 
 def test_the_stamp_names_the_commit_and_the_hash_of_the_definition_file(generator, definition):

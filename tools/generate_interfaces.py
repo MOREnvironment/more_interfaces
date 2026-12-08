@@ -29,8 +29,8 @@ ROOT = Path(__file__).resolve().parent.parent
 STAMP_NAME = "vehicle_api.yaml"
 GAP_TEXT = "GAP: unit and frame not given by the library"
 ABSENCE = {
-    "optional_array": "optional: empty = {meaning}; otherwise the full array. MGM default {library_default}",
-    "optional_scalar": "optional: empty = {meaning}; send one value to set it. MGM default {library_default}",
+    "optional_array": "optional: empty = {meaning}; otherwise the full array. default {library_default}",
+    "optional_scalar": "optional: empty = {meaning}; send one value to set it. default {library_default}",
     "absent_array": "absent: every entry NaN, {meaning}",
     "absent_scalar": "absent: {library_default}, {meaning}",
 }
