@@ -34,8 +34,9 @@ ABSENCE = {
     "absent_array": "absent: every entry NaN, {meaning}",
     "absent_scalar": "absent: {library_default}, {meaning}",
 }
-FIELD_KEYS = {"type", "name", "default", "absence", "shape", "unit", "frame", "text", "gap"}
-MESSAGE_KEYS = {"name", "role", "doc", "frame_note", "envelope", "fields"}
+FIELD_KEYS = {"type", "name", "required", "default", "absence", "shape", "unit", "frame", "text", "gap", "after"}
+ABSENCE_KEYS = {"kind", "meaning", "when_unset", "library_default"}
+MESSAGE_KEYS = {"name", "roles", "from_tuple_of", "doc", "frame_note", "envelope", "fields"}
 ROLES = ("order", "maneuver", "report", "record", "entry")
 UNION_KEYS = {"name", "doc", "selector", "selector_text", "members"}
 SERVICE_KEYS = {"name", "doc", "request", "response"}
@@ -76,14 +77,20 @@ def _only(mapping, allowed, where):
 def _fields(raw, where):
     if not isinstance(raw, list):
         raise DefinitionError(f"{where}: expected a list of fields")
+    names = set()
     for i, f in enumerate(raw):
         at = f"{where}[{i}]"
         _only(f, FIELD_KEYS, at)
         if not isinstance(f.get("type"), str) or not isinstance(f.get("name"), str):
             raise DefinitionError(f"{at}: a field has a type and a name")
+        if f["name"] in names:
+            raise DefinitionError(f"{at}: the field {f['name']!r} is written twice")
+        names.add(f["name"])
         a = f.get("absence")
-        if a is not None and a.get("kind") not in ABSENCE:
-            raise DefinitionError(f"{at}: absence kind {a.get('kind')!r} is not one of {sorted(ABSENCE)}")
+        if a is not None:
+            _only(a, ABSENCE_KEYS, f"{at} absence")
+            if a.get("kind") not in ABSENCE:
+                raise DefinitionError(f"{at}: absence kind {a.get('kind')!r} is not one of {sorted(ABSENCE)}")
     return raw
 
 
@@ -100,24 +107,43 @@ def read_definition(path) -> tuple:
     seen = set()
     for m in d["messages"]:
         _only(m, MESSAGE_KEYS, f"message {m.get('name') if isinstance(m, dict) else m}")
-        if m.get("role") not in ROLES:
-            raise DefinitionError(f"message {m['name']}: role {m.get('role')!r} is not one of {ROLES}")
+        if not isinstance(m.get("roles"), list) or not m["roles"] or not set(m["roles"]) <= set(ROLES):
+            raise DefinitionError(f"message {m['name']}: roles {m.get('roles')!r} is not a list of {ROLES}")
         if m["name"] in seen:
             raise DefinitionError(f"message {m['name']} is written twice")
         seen.add(m["name"])
         _fields(m["fields"], f"message {m['name']}.fields")
-        _fields(m.get("envelope", []), f"message {m['name']}.envelope")
+        envelope = _fields(m.get("envelope", []), f"message {m['name']}.envelope")
+        for e in envelope:
+            if "after" in e and e["after"] not in {f["name"] for f in m["fields"]}:
+                raise DefinitionError(f"message {m['name']}: envelope field {e['name']!r} is placed after {e['after']!r}, which is no field")
+        if any("after" in f for f in m["fields"]):
+            raise DefinitionError(f"message {m['name']}: `after` belongs to an envelope field")
+        if {f["name"] for f in envelope} & {f["name"] for f in m["fields"]}:
+            raise DefinitionError(f"message {m['name']}: a field is both in the envelope and in fields")
+    messages = set(seen)
     for u in d["unions"]:
         _only(u, UNION_KEYS, f"union {u.get('name') if isinstance(u, dict) else u}")
         if u["name"] in seen:
-            raise DefinitionError(f"union {u['name']} has the name of another message")
+            raise DefinitionError(f"union {u['name']} has the name of another message or union")
         seen.add(u["name"])
+        for member in u["members"]:
+            if member not in messages:
+                raise DefinitionError(f"union {u['name']}: member {member!r} is no message")
+    named = set()
     for s in d["services"]:
         _only(s, SERVICE_KEYS, f"service {s.get('name')}")
+        if s["name"] in named:
+            raise DefinitionError(f"service {s['name']} is written twice")
+        named.add(s["name"])
         _fields(s["request"], f"service {s['name']}.request")
         _fields(s["response"], f"service {s['name']}.response")
+    named = set()
     for a in d["actions"]:
         _only(a, ACTION_KEYS, f"action {a.get('name')}")
+        if a["name"] in named:
+            raise DefinitionError(f"action {a['name']} is written twice")
+        named.add(a["name"])
         for part in ("goal", "result", "feedback"):
             _fields(a[part], f"action {a['name']}.{part}")
     return d, hashlib.sha256(data).hexdigest()
@@ -138,11 +164,20 @@ def default_text(f) -> str:
     raise DefinitionError(f"field {f['name']}: a default on type {f['type']}")
 
 
+def number_text(v) -> str:
+    """The library's default as the comment states it: a number, a list of numbers, or None."""
+    if v is None:
+        return "None"
+    if isinstance(v, list):
+        return "[" + ", ".join(fnum(float(x)) for x in v) + "]"
+    return fnum(float(v))
+
+
 def note_of(f) -> str:
     notes = []
     a = f.get("absence")
     if a:
-        notes.append(ABSENCE[a["kind"]].format(**{"library_default": "", **a}))
+        notes.append(ABSENCE[a["kind"]].format(meaning=a["meaning"], library_default=number_text(a.get("library_default"))))
     if f.get("shape"):
         notes.append(f["shape"])
     if f.get("unit"):
@@ -169,11 +204,21 @@ def head(name: str, source: str) -> str:
     return f"# {name}: generated by tools/generate_interfaces.py from {source}. Do not edit."
 
 
+def placed(m) -> list:
+    """The fields of a message in the order they are written: the envelope fields first, then the fields; an envelope field with ``after`` follows that field."""
+    first = [f for f in m.get("envelope", []) if "after" not in f]
+    out = []
+    for f in m["fields"]:
+        out.append(f)
+        out += [e for e in m.get("envelope", []) if e.get("after") == f["name"]]
+    return first + out
+
+
 def msg_text(m, frame_note, source) -> str:
     lines = [head(m["name"], source)] + comment(m["doc"])
     if m.get("frame_note", True):
         lines += ["#"] + comment(frame_note)
-    lines += render_fields(m.get("envelope", []) + m["fields"])
+    lines += render_fields(placed(m))
     return "\n".join(lines) + "\n"
 
 

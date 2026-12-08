@@ -80,6 +80,41 @@ def test_every_order_and_report_has_a_message_and_the_unions_name_them(generator
             assert member in {m["name"] for m in d["messages"]}
 
 
+def test_the_generator_refuses_a_definition_that_contradicts_itself(generator, definition, tmp_path):
+    import copy
+
+    import pytest
+    import yaml
+    base, _ = generator.read_definition(definition)
+
+    def duplicate_field(d):
+        d["messages"][0]["fields"].append(dict(d["messages"][0]["fields"][0]))
+
+    def unknown_member(d):
+        d["unions"][0]["members"].append("NoSuchMessage")
+
+    def absence_key(d):
+        f = next(f for m in d["messages"] for f in m["fields"] if "absence" in f)
+        f["absence"]["guess"] = 1
+
+    def twice(d):
+        d["services"].append(dict(d["services"][0]))
+
+    def twice_action(d):
+        d["actions"].append(dict(d["actions"][0]))
+
+    def placed_after_nothing(d):
+        next(m for m in d["messages"] if m.get("envelope"))["envelope"][0]["after"] = "nothing"
+
+    for change in (duplicate_field, unknown_member, absence_key, twice, twice_action, placed_after_nothing):
+        d = copy.deepcopy(base)
+        change(d)
+        path = tmp_path / f"{change.__name__}.yaml"
+        path.write_text(yaml.safe_dump(d))
+        with pytest.raises(generator.DefinitionError):
+            generator.read_definition(path)
+
+
 def test_a_message_field_missing_from_the_file_changes_the_output(generator, definition):
     d, _ = generator.read_definition(definition)
     before = generator.generate(d, "x")
