@@ -193,7 +193,7 @@ Then include the header:
 listed in `cmake/interface_files.cmake`.
 
 - One message per order, manoeuvre and report class of the library, field names unchanged. Reports carry
-  `std_msgs/Header header`, `uint64 stream_seq` and `float64 t` (the exact sample instant), then the library's fields.
+  `std_msgs/Header header` and `uint64 stream_seq`, then the library's fields, the first of which is `float64 t` (the exact sample instant); `EstimatedStateReport` has `string child_frame_id` after `t`.
 - Unions `Maneuver` and `Order`: a `kind` string and one `<Type>[<=1]` member per class (rosidl has no polymorphism or recursion). `ValidateOrder` holds
   any order, so it is a service and not a member of `Order`.
 - Records and entries: `PartAction`; a tuple entry of the library is a generated message named by the CamelCase of its entry names (`NorthEast`); a

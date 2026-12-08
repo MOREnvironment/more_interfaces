@@ -200,6 +200,7 @@ def _pair(types, names, where):
             raise TypeError(f"{where}: tuple entry type {t!r} cannot be mapped")
         flds.append({"type": SCALARS[t], "name": n})
     name = _camel(names)
+    ENTRY_SOURCES.setdefault(name, set()).add(where)
     if ENTRIES.setdefault(name, flds) != flds:
         raise TypeError(f"{where}: entry message {name} would have two different definitions")
     return name
@@ -263,6 +264,7 @@ def map_type(cls, f, hint, mods, where):
 
 
 ENTRIES = {}
+ENTRY_SOURCES = {}      # entry message name -> the "Class.field" places whose tuple or mapping it stands for
 REFERENCED = {}
 
 
@@ -275,6 +277,20 @@ def unset_text(f, where, class_label):
     if w not in UNSET_TEXT:
         raise TypeError(f"{where}: when_unset {w!r} is not known to the generator")
     return UNSET_TEXT[w]
+
+
+_NO_VALUE = object()
+
+
+def _absence(kind, f, meaning, library_default=_NO_VALUE):
+    """The ``absence`` record: ``kind``, the prose ``meaning``, the library's own ``when_unset`` word where it gives one, and the library's default as a
+    number (``.inf``, ``.nan``), a list of numbers, or null for None."""
+    out = {"kind": kind, "meaning": meaning}
+    if f.metadata.get("when_unset") is not None:
+        out["when_unset"] = f.metadata["when_unset"]
+    if library_default is not _NO_VALUE:
+        out["library_default"] = library_default
+    return out
 
 
 def field_lines(cls, gaps, skip=("t",), label=None, unknown=None, report=False):
@@ -308,7 +324,7 @@ def field_lines(cls, gaps, skip=("t",), label=None, unknown=None, report=False):
             if dval is None:
                 raise TypeError(f"{where}: a report field with default None (an MGM gap: a report states absence as NaN)")
             meaning = unset_text(f, where, class_label)
-            absence = {"kind": "absent_array", "meaning": meaning}
+            absence = _absence("absent_array", f, meaning)
             OPTIONAL_FIELDS.append(f"{class_label}.{f.name}: {ros}, absent = NaN, {meaning}")
         elif optional_array:                  # None, or an all-NaN vector: empty = the library's default (the ros array is bounded)
             n = ros[ros.index("[") + 1:-1].lstrip("<=") if "[" in ros and not ros.endswith("[]") else None
@@ -316,22 +332,24 @@ def field_lines(cls, gaps, skip=("t",), label=None, unknown=None, report=False):
                 ros = f"float64[<={n}]"
             shown = "None" if dval is None else "[" + ", ".join("nan" if np.isnan(x) else fnum(x) for x in dval) + "]"
             meaning = unset_text(f, where, class_label)
-            absence = {"kind": "optional_array", "meaning": meaning, "library_default": shown}
+            absence = _absence("optional_array", f, meaning, None if dval is None else [float(x) for x in dval])
             OPTIONAL_FIELDS.append(f"{class_label}.{f.name}: {ros}, MGM default {shown}, empty = {meaning}")
         if nonfinite and report:
             meaning = unset_text(f, where, class_label)
-            absence = {"kind": "absent_scalar", "meaning": meaning, "library_default": fnum(default)}
+            absence = _absence("absent_scalar", f, meaning, float(default))
             OPTIONAL_FIELDS.append(f"{class_label}.{f.name}: {ros}, absent = {fnum(default)}, {meaning}")
             default = None
         elif nonfinite:
             meaning = unset_text(f, where, class_label)
             ros = "float64[<=1]"
-            absence = {"kind": "optional_scalar", "meaning": meaning, "library_default": fnum(default)}
+            absence = _absence("optional_scalar", f, meaning, float(default))
             OPTIONAL_FIELDS.append(f"{class_label}.{f.name}: {ros}, MGM default {fnum(default)}, empty = {meaning}")
             default = None
         meta = f.metadata
         unit, frame, mdoc = meta.get("unit"), meta.get("frame"), meta.get("doc")
         rec = {"type": ros, "name": f.name}
+        if f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING:
+            rec["required"] = True
         if default is not None:
             rec["default"] = default
         if absence:
@@ -374,9 +392,9 @@ ORDER_DOC = "One order: exactly one member is set, named by kind. ValidateOrder 
 REPORT_STAMP = [
     {"type": "std_msgs/Header", "name": "header", "text": "stamp = t rounded to ns; frame_id map_ned for positions"},
     {"type": "uint64", "name": "stream_seq", "text": "publication counter per vehicle across all report types (restores the drain order)"},
-    {"type": "float64", "name": "t", "unit": "s", "text": "the sample instant on the scenario clock, exactly"},
 ]
-CHILD_FRAME = {"type": "string", "name": "child_frame_id", "text": "frame of the body vectors, <vehicle>/base_link_fsd (FRD), set by the bridge"}
+T_TEXT = "the sample instant on the scenario clock, exactly"
+CHILD_FRAME = {"type": "string", "name": "child_frame_id", "after": "t", "text": "frame of the body vectors, <vehicle>/base_link_fsd (FRD), set by the bridge"}
 SERVICES = [
     {"name": "SendOrder",
      "doc": ["Hand an order to the vehicle. The response comes at once; the vehicle's answer is the OrderReply on the order_reply topic.",
@@ -423,6 +441,7 @@ def model() -> dict:
     NO_MEANING_FIELDS.clear()
     REPORTS.clear()
     ENTRIES.clear()
+    ENTRY_SOURCES.clear()
     REFERENCED.clear()
     msgmod = importlib.import_module("more_generic_models.vehicle_api.messages")
     if set(msgmod.UNSET_MEANINGS) != set(UNSET_TEXT):
@@ -431,25 +450,26 @@ def model() -> dict:
     order_fields = {}
     shared = {**orders, **maneuvers}          # a class that is both an order and a manoeuvre is one message (the manoeuvre's class wins, as it always did)
     for name, cls in shared.items():
-        role = "maneuver" if name in maneuvers else "order"
+        roles = [r for r, group in (("order", orders), ("maneuver", maneuvers)) if name in group]
         if any(f.metadata.get("elements", {}).get("kind") == "any_order" for f in dataclasses.fields(cls)):
             continue                      # an order that holds any order is a service (ValidateOrder), not a member of Order
         order_fields[name] = field_lines(cls, gaps, skip=())
-        messages.append({"name": name, "role": role, "doc": doc_of(cls), "fields": order_fields[name]})
+        messages.append({"name": name, "roles": roles, "doc": doc_of(cls), "fields": order_fields[name]})
     for name, cls in reports.items():
-        flds = field_lines(cls, gaps, skip=("t",), report=True)
+        flds = field_lines(cls, gaps, skip=(), report=True)
         if dataclasses.fields(cls)[0].name != "t":
             raise TypeError(f"{name}: first field is not t")
+        flds[0]["text"] = T_TEXT
         env = [dict(r) for r in REPORT_STAMP] + ([dict(CHILD_FRAME)] if name == "EstimatedStateReport" else [])
-        messages.append({"name": name, "role": "report", "doc": doc_of(cls), "envelope": env, "fields": flds})
+        messages.append({"name": name, "roles": ["report"], "doc": doc_of(cls), "envelope": env, "fields": flds})
     done = {m["name"] for m in messages}
     while any(n not in done for n in REFERENCED):          # records the fields hold (PartAction)
         for n, c in sorted(REFERENCED.items()):
             if n not in done:
-                messages.append({"name": n, "role": "record", "doc": doc_of(c), "fields": field_lines(c, gaps, skip=())})
+                messages.append({"name": n, "roles": ["record"], "doc": doc_of(c), "fields": field_lines(c, gaps, skip=())})
                 done.add(n)
     for n, flds in sorted(ENTRIES.items()):
-        messages.append({"name": n, "role": "entry", "doc": ENTRY_DOC, "frame_note": False, "fields": flds})
+        messages.append({"name": n, "roles": ["entry"], "from_tuple_of": sorted(ENTRY_SOURCES[n]), "doc": ENTRY_DOC, "frame_note": False, "fields": flds})
     unions = [{"name": _base_of(list(maneuvers), list(maneuvers.values())), "doc": MANEUVER_DOC, "selector": "kind", "selector_text": UNION_KIND_TEXT,
                "members": list(maneuvers)},
               {"name": "Order", "doc": ORDER_DOC, "selector": "kind", "selector_text": UNION_KIND_TEXT, "members": list(order_fields)}]
@@ -475,15 +495,21 @@ HEADER = """# The vehicle API as data: every order, manoeuvre, report, record, u
 # The contract version is not here: it is `contract_version` in rows.yaml.
 #
 # frame_note   the sentence added to the comment of every message that does not say `frame_note: false`.
-# messages     role is order, maneuver, report, record or entry. `envelope` lists the fields that exist on the ROS side only (a report's header,
-#              stream_seq and t, and the frame of the body vectors); they come before `fields` in the generated message.
+# messages     `roles` is a list of order, maneuver, report, record, entry: a class that is both an order and a manoeuvre is one message with both roles.
+#              A message with role `entry` stands for a tuple or mapping field of the library (no class of its own): `from_tuple_of` lists the
+#              Class.field places. `ValidateOrder` is an order class of the library that appears only as a service, never as a message.
+#              `envelope` lists the fields that exist on the ROS side only (a report's header and stream_seq, the frame of the body vectors). They
+#              come before `fields` in the generated message, except a field with `after: <name>`, which is placed right after that field of `fields`.
+#              Everything in `fields` is a field of the library's class, in the library's order (a report's first field is `t`).
 # unions       a message with a text field `selector` (the name of the member that is set) and one optional (`[<=1]`) member per name in `members`,
 #              named in snake case after the member.
 # services     `request` and `response` fields; actions: `goal`, `result` and `feedback`. `doc` is a list of comment lines.
 # A field has `type` (a ROS type, `[]` an unbounded array, `[N]` fixed, `[<=N]` bounded) and `name`, and where they apply:
+#   required   true when the library declares no default: the sender must give the value. A field with neither `required` nor `default` has the type's zero;
 #   default    the value a generated field starts with (absent when the library's default is the type's zero);
-#   absence    kind optional_scalar | optional_array (an order: empty = absent), absent_scalar | absent_array (a report: NaN = absent), `meaning`
-#              (what absence means) and `library_default` (the value in the simulation library);
+#   absence    kind optional_scalar | optional_array (an order: empty = absent), absent_scalar | absent_array (a report: NaN = absent); `meaning`
+#              (prose); `when_unset` (the library's own word, absent where the library gives none); `library_default` (the library's default as a number,
+#              a list of numbers or null for None; absent for absent_array);
 #   shape      the note on how a vector or matrix is laid out;  unit, frame, text   the unit, the frame and one line of text;
 #   gap        true when the library gave no unit and frame for the field.
 """
