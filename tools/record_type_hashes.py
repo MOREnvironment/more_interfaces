@@ -5,7 +5,7 @@ ROS does not connect two ends whose type hashes differ, so the hashes are the co
 file per interface under ``share/more_interfaces/{msg,srv,action}/``; each lists the hash of its own type and of the types it is made of. This tool reads those
 files, keeps the hashes of the types of this package (every name that starts with ``more_interfaces/``), and writes them sorted into ``type_hashes.yaml``.
 
-    python tools/record_type_hashes.py [--share DIR] [--out type_hashes.yaml]            write the file from the build
+    python tools/record_type_hashes.py [--share DIR] [--out type_hashes.yaml]            write the file from the build (refused when the build lacks a generated type)
     python tools/record_type_hashes.py [--share DIR] [--out type_hashes.yaml] --check    write nothing; exit 1 and name every difference
 
 ``--share`` is the folder ``share/more_interfaces`` of the install (default: the one found through ``AMENT_PREFIX_PATH``). The hashes of the types of other
@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -45,6 +46,11 @@ def collect(share: Path) -> dict:
     return found
 
 
+def expected(listing: Path) -> set:
+    """The type names of the generated files listed in ``cmake/interface_files.cmake``: ``msg/Abort.msg`` is ``more_interfaces/msg/Abort``."""
+    return {f"{PACKAGE}/{p.split('/')[0]}/{p.split('/')[1].rsplit('.', 1)[0]}" for p in re.findall(r'list\(APPEND INTERFACE_FILES "([^"]+)"\)', Path(listing).read_text())}
+
+
 def dump(hashes: dict) -> str:
     return HEADER + "types:\n" + "".join(f"  {name}: {hashes[name]}\n" for name in sorted(hashes))
 
@@ -62,6 +68,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--share", type=Path, help="share/more_interfaces of the install (default: through AMENT_PREFIX_PATH)")
     ap.add_argument("--out", type=Path, default=ROOT / "type_hashes.yaml", help="the file to write or, with --check, to compare with")
+    ap.add_argument("--listing", type=Path, default=ROOT / "cmake" / "interface_files.cmake", help="the list of generated files the build must hold before the file is written")
     ap.add_argument("--check", action="store_true", help="write nothing; exit 1 when the build differs from the file")
     a = ap.parse_args(argv)
     built = collect(a.share or find_share())
@@ -69,6 +76,10 @@ def main(argv=None) -> int:
         print("the build has no types of", PACKAGE)
         return 1
     if not a.check:
+        missing = sorted(expected(a.listing) - set(built))
+        if missing:
+            print("the build is partial; the file is not written. Not in the build:\n" + "\n".join(missing))
+            return 1
         a.out.write_text(dump(built))
         print(f"wrote {len(built)} type hashes to {a.out}")
         return 0

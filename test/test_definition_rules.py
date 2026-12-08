@@ -41,7 +41,7 @@ def test_a_report_starts_with_its_t_and_keeps_only_ros_side_fields_in_the_envelo
     for m in reports:
         assert m["fields"][0]["name"] == "t" and m["fields"][0].get("required"), m["name"]
         names = [f["name"] for f in m.get("envelope", [])]
-        assert names[:3] == ["header", "stream_seq", "session_id"] and set(names) - {"header", "stream_seq", "session_id", "child_frame_id"} == set(), m["name"]
+        assert names[:3] == ["header", "stream_seq", "session_id"] and set(names) - {"header", "stream_seq", "session_id", "child_frame_id", "end_at_reply"} == set(), m["name"]
         assert "t" not in names, m["name"]
     assert [f.get("after") for f in next(m for m in reports if m["name"] == "EstimatedStateReport")["envelope"]] == [None, None, None, "t"]
     assert all(not m.get("envelope") for m in d["messages"] if "report" not in m["roles"])

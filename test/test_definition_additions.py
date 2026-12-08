@@ -39,30 +39,36 @@ def test_order_validity_is_a_record_with_a_stamp_and_a_window(files):
     assert m["roles"] == ["record"]
     stamp, window = m["fields"]
     assert stamp["absence"]["when_unset"] == "not_given" and "default" not in stamp, "a NaN default cannot be written in a .msg"
-    assert window["absence"]["when_unset"] == "unbounded" and "default" not in window
-    assert "NaN" in stamp["absence"]["meaning"] or "NaN" in stamp["text"]
-    assert "0" in window["text"] and "below 0" in window["text"]
+    assert window["absence"]["when_unset"] == "unbounded" and window["absence"]["library_default"] == float("inf") and "default" not in window
+    assert "NaN" in stamp["text"] and "carries 0" not in window["absence"]["meaning"] + window["text"]
+    assert "above 0" in window["text"] and "invalid_field" in window["text"]
+    for word in ("no stamp", "maximum age", "even when ``valid_for`` is infinite", "exempt", "in the future", "stamp 0, valid_for 0"):
+        assert word in m["doc"], word
 
 
 def test_the_order_services_carry_the_validity_and_the_session(files):
     f, _ = files
     send, check, validate = (sections(f[f"srv/{n}.srv"]) for n in ("SendOrder", "CheckOrder", "ValidateOrder"))
     assert typed(send[0]) == [("Order", "order"), ("OrderValidity", "validity"), ("uint64", "token")]
-    assert typed(check[0]) == [("Order", "order"), ("OrderValidity", "validity")]
+    assert typed(check[0]) == [("Order", "order"), ("OrderValidity", "validity"), ("uint64", "token")]
     assert typed(validate[0]) == [("Order", "order"), ("OrderValidity", "validity"), ("uint64", "token")]
     assert typed(send[1]) == [("uint32", "order_id"), ("string", "error"), ("string", "code"), ("uint64", "session_id")]
     assert typed(check[1]) == [("bool", "takes"), ("string", "reason"), ("string", "code"), ("uint64", "session_id")]
     assert typed(validate[1]) == [("uint32", "order_id"), ("string", "error"), ("string", "code"), ("uint64", "session_id")]
     for n in ("SendOrder", "CheckOrder", "ValidateOrder"):
         assert "Describe.clock" in f[f"srv/{n}.srv"], "the request says which clock the stamp is on"
+        assert "a request built with default values (stamp 0, valid_for 0) is refused with invalid_field; set valid_for to a duration or to infinity" in f[f"srv/{n}.srv"]
+        assert "except Abort and the order kinds the contract's rows list as needing no claim" in f[f"srv/{n}.srv"]
         assert "stamp" not in [x[1] for x in sections(f[f"srv/{n}.srv"])[0]], "the validity is the record, not a Time and a Duration"
 
 
 def test_describe_says_what_the_backend_is_and_who_holds_it(files):
     f, _ = files
     resp = typed(sections(f["srv/Describe.srv"])[1])
-    assert resp[-9:] == [("string", "contract_version"), ("string", "backend"), ("string", "backend_id"), ("uint64", "session_id"), ("string", "clock"),
-                         ("string", "frame_prefix"), ("bool", "armed"), ("string", "owner"), ("float64", "lease_timeout_s")]
+    assert resp[-11:] == [("string", "contract_version"), ("string", "backend"), ("string", "backend_id"), ("uint64", "session_id"), ("string", "clock"),
+                         ("string", "frame_prefix"), ("bool", "armed"), ("string", "owner"), ("float64", "lease_timeout_s"),
+                         ("string", "lease_state"), ("uint64", "generation")]
+    assert all(w in f["srv/Describe.srv"] for w in ("free", "held", "stopping", "stop_failed"))
     assert resp[:6] == [("string", "vehicle"), ("string", "model"), ("string[]", "topics"), ("string[]", "report_topics"), ("bool", "has_capabilities"),
                         ("CapabilitiesReport", "capabilities")]
 
@@ -72,9 +78,12 @@ def test_the_session_message_and_the_lease_services(files):
     assert typed(sections(f["msg/Session.msg"])[0]) == [("uint64", "session_id"), ("builtin_interfaces/Time", "stamp")]
     claim, renew, release = (sections(f[f"srv/{n}.srv"]) for n in ("Claim", "Renew", "Release"))
     assert typed(claim[0]) == [("string", "client"), ("bool", "force")]
-    assert typed(claim[1]) == [("bool", "granted"), ("uint64", "token"), ("uint64", "generation"), ("string", "owner"), ("string", "code"), ("string", "error")]
+    assert typed(claim[1]) == [("bool", "granted"), ("uint64", "token"), ("uint64", "generation"), ("string", "owner"), ("string", "code"), ("string", "error"), ("string", "lease_state")]
     assert typed(renew[0]) == [("uint64", "token")]
-    assert typed(renew[1]) == [("bool", "held"), ("float64", "remaining_s")]
+    assert typed(renew[1]) == [("bool", "held"), ("float64", "remaining_s"), ("string", "code"), ("string", "error")]
+    assert "not_owner" in f["srv/Renew.srv"]
+    for word in ("stopping", "wait and retry", "stop_failed", "force"):
+        assert word in f["srv/Claim.srv"], word
     assert typed(release[0]) == [("uint64", "token")]
     assert typed(release[1]) == [("bool", "released"), ("string", "code"), ("string", "error")]
 
@@ -135,3 +144,38 @@ def test_every_order_manoeuvre_and_report_field_says_what_it_is(files):
     for m in d["messages"]:
         for x in m["fields"] + m.get("envelope", []):
             assert "\n" not in x.get("text", "") and x.get("text", "").strip() == x.get("text", "")
+
+
+def test_the_capabilities_report_names_the_order_kinds_that_end_at_the_reply_in_its_envelope(files):
+    f, d = files
+    m = next(m for m in d["messages"] if m["name"] == "CapabilitiesReport")
+    assert [e["name"] for e in m["envelope"]] == ["header", "stream_seq", "session_id", "end_at_reply"]
+    names = typed(sections(f["msg/CapabilitiesReport.msg"])[0])
+    assert names[:5] == [("std_msgs/Header", "header"), ("uint64", "stream_seq"), ("uint64", "session_id"), ("string[]", "end_at_reply"), ("float64", "t")]
+
+
+def test_execute_plan_carries_the_validity_the_token_and_the_session(generator, definition):
+    d, _ = generator.read_definition(definition)
+    text = generator.generate(d, "x")["action/ExecutePlan.action"]
+    goal, result, _fb = sections(text)
+    assert typed(goal) == [("StartPlan", "start"), ("OrderValidity", "validity"), ("uint64", "token")]
+    assert typed(result)[-1] == ("uint64", "session_id") and typed(result)[:2] == [("uint32", "order_id"), ("string", "outcome")]
+    assert "a request built with default values (stamp 0, valid_for 0) is refused with invalid_field" in text
+    assert "except Abort and the order kinds the contract's rows list as needing no claim" in text
+
+
+def test_texts_of_the_fix_round(files):
+    f, _ = files
+    for n in ("FollowPath", "GoToPoint", "Loiter", "Rows", "SpiralProfile", "StationKeeping", "SurfaceAndHold"):
+        assert "height_above_ellipsoid" in f[f"msg/{n}.msg"] and "none" in f[f"msg/{n}.msg"], n
+    for n in ("HoldSetpoint", "YoYo"):
+        assert "depth only" in f[f"msg/{n}.msg"], n
+    assert f["msg/PlanStateReport.msg"].count("inf: no bound; NaN: not known") == 2
+    assert "the plan fails when the manoeuvre has run that long" in f["msg/Brake.msg"]
+    assert "refused without use_current_position" in f["msg/SpiralProfile.msg"]
+    assert "modelled vehicle takes commands" in f["msg/CapabilitiesReport.msg"]
+    assert "0 when finished, NaN with no speed" in f["msg/PathTrackingReport.msg"]
+    for w in ("lease_takeover", "lease_lapse", "stop_failed"):
+        assert w in f["msg/EventReport.msg"]
+    for path, text in f.items():
+        assert "the scenario states" not in text and "library tuple" not in text, path
