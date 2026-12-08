@@ -38,11 +38,12 @@ def test_order_validity_is_a_record_with_a_stamp_and_a_window(files):
     m = next(m for m in d["messages"] if m["name"] == "OrderValidity")
     assert m["roles"] == ["record"]
     stamp, window = m["fields"]
-    assert stamp["absence"]["when_unset"] == "not_given" and "default" not in stamp, "a NaN default cannot be written in a .msg"
-    assert window["absence"]["when_unset"] == "unbounded" and window["absence"]["library_default"] == float("inf") and "default" not in window
-    assert "NaN" in stamp["text"] and "carries 0" not in window["absence"]["meaning"] + window["text"]
-    assert "above 0" in window["text"] and "invalid_field" in window["text"]
-    for word in ("no stamp", "maximum age", "even when ``valid_for`` is infinite", "exempt", "in the future", "stamp 0, valid_for 0"):
+    for x in (stamp, window):
+        assert x.get("required") and "absence" not in x and "default" not in x, x["name"]
+        assert "refused" in x["text"] and "default-built" in x["text"]
+    assert "NaN" in stamp["text"] and "above 0" in window["text"] and "invalid_field" in window["text"]
+    assert "absent:" not in f["msg/OrderValidity.msg"]
+    for word in ("no stamp", "maximum age", "even when ``valid_for`` is infinite", "exempt from all of it and never held", "in the future", "stamp 0, valid_for 0"):
         assert word in m["doc"], word
 
 
@@ -59,6 +60,10 @@ def test_the_order_services_carry_the_validity_and_the_session(files):
         assert "Describe.clock" in f[f"srv/{n}.srv"], "the request says which clock the stamp is on"
         assert "a request built with default values (stamp 0, valid_for 0) is refused with invalid_field; set valid_for to a duration or to infinity" in f[f"srv/{n}.srv"]
         assert "except Abort and the order kinds the contract's rows list as needing no claim" in f[f"srv/{n}.srv"]
+        assert "never refused for its stamp or window, and never held" in f[f"srv/{n}.srv"]
+    assert "0: no token, and the order is refused with code not_owner" in f["srv/SendOrder.srv"]
+    for n in ("ValidateOrder", "CheckOrder"):
+        assert "0: judged without the claim check" in f[f"srv/{n}.srv"]
         assert "stamp" not in [x[1] for x in sections(f[f"srv/{n}.srv"])[0]], "the validity is the record, not a Time and a Duration"
 
 
@@ -159,7 +164,9 @@ def test_execute_plan_carries_the_validity_the_token_and_the_session(generator, 
     text = generator.generate(d, "x")["action/ExecutePlan.action"]
     goal, result, _fb = sections(text)
     assert typed(goal) == [("StartPlan", "start"), ("OrderValidity", "validity"), ("uint64", "token")]
-    assert typed(result)[-1] == ("uint64", "session_id") and typed(result)[:2] == [("uint32", "order_id"), ("string", "outcome")]
+    assert typed(result)[-2:] == [("uint64", "session_id"), ("string", "code")] and typed(result)[:2]
+    assert "0: none issued" in text and "0: no token, and the order is refused with code not_owner" in text
+    assert typed(result)[:2] == [("uint32", "order_id"), ("string", "outcome")]
     assert "a request built with default values (stamp 0, valid_for 0) is refused with invalid_field" in text
     assert "except Abort and the order kinds the contract's rows list as needing no claim" in text
 
@@ -179,3 +186,17 @@ def test_texts_of_the_fix_round(files):
         assert w in f["msg/EventReport.msg"]
     for path, text in f.items():
         assert "the scenario states" not in text and "library tuple" not in text, path
+
+
+def test_second_round_texts(files):
+    f, _ = files
+    ev = f["msg/EventReport.msg"]
+    doc = ev.split("string level")[0]
+    for w in ("order_refused", "health_changed", "abort", "plan_state", "lease_takeover", "lease_lapse", "stop_failed"):
+        assert w in doc, w
+    assert "issued by the server, not the backend" in doc
+    assert "empty: every kind ends at its echo report" in f["msg/CapabilitiesReport.msg"]
+    sp = f["msg/SpiralProfile.msg"].split("float64 ")[0]
+    assert "height_above_ellipsoid" in sp and "``start_z`` empty" in sp and "NaN" not in sp
+    sk = f["msg/StationKeeping.msg"].split("float64 ")[0]
+    assert "NaN" not in sk and "empty" in sk

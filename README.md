@@ -197,21 +197,20 @@ Then include the header:
 
 ### Vehicle API (generated, do not edit by hand)
 
-63 messages, 4 services (`SendOrder`, `CheckOrder`, `ValidateOrder`, `Describe`) and 1 action (`ExecutePlan`, definition only), written by
+65 messages, 7 services (`SendOrder`, `CheckOrder`, `ValidateOrder`, `Describe`, `Claim`, `Renew`, `Release`) and 1 action (`ExecutePlan`, definition only), written by
 `tools/generate_interfaces.py` from the vehicle API definition file `data/vehicle_api.yaml` of the `more_vehicle_contract` repository. The files of this group are the ones
 listed in `cmake/interface_files.cmake`.
 
 - One message per order, manoeuvre and report class of the library, field names unchanged. Reports carry
-  `std_msgs/Header header` and `uint64 stream_seq`, then the library's fields, the first of which is `float64 t` (the exact sample instant); `EstimatedStateReport` has `string child_frame_id` after `t`.
+  `std_msgs/Header header`, `uint64 stream_seq` and `uint64 session_id` (filled by the server), then the fields of the vehicle API, the first of which is `float64 t` (the exact sample instant); `EstimatedStateReport` has `string child_frame_id` after `t`.
 - Unions `Maneuver` and `Order`: a `kind` string and one `<Type>[<=1]` member per class (rosidl has no polymorphism or recursion). `ValidateOrder` holds
   any order, so it is a service and not a member of `Order`.
 - Records and entries: `PartAction`; a tuple entry of the library is a generated message named by the CamelCase of its entry names (`NorthEast`); a
   mapping's entry is `KeyValue` or `KeyText`.
 - Values are the library's: positions are offsets about the reference the record states (`origin_lat`, `origin_lon`, `origin_alt` in a report; a required
   `origin_lat`, `origin_lon` first in every position-bearing order), body vectors FRD, angles in rad, time in s. Units and frames are in the field comments.
-  In an order, a field whose library default is NaN or inf is an optional field, a bounded array of at most one value (`float64[<=1]`); empty means the
-  library's default. In a report there is no optional field: a plain `float64` or a fixed-size array, and absence is NaN (the one bounded array is the
-  covariance of a sensor reading, whose size follows the sensor kind). Fields without library metadata say `GAP` in the comment. The generator can list both kinds with `--report-dir <folder>`; the lists are not part of the package.
+  In an order, a field whose default is NaN or inf is an optional field, a bounded array of at most one value (`float64[<=1]`); empty means the
+  default. In a report there is no optional field: a plain `float64` or a fixed-size array, and absence is NaN (the covariance of a sensor reading is `float64[9]`, a row-major 3 x 3 matrix whose rows follow the sensor kind, unused entries NaN). Fields without library metadata say `GAP` in the comment. The generator can list both kinds with `--report-dir <folder>`; the lists are not part of the package.
 
 Regenerate from a checkout of the contract (needs only `pyyaml`; the generator imports neither the simulation library nor the contract package):
 
