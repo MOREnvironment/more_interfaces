@@ -3,7 +3,7 @@
 `more_interfaces` is the one ROS 2 interface package of the project. It holds messages, services and actions only (no code, no topic names) and
 adds to the standard [`common_interfaces`](https://github.com/ros2/common_interfaces) every custom type the project needs and standard ROS 2 does not have:
 
-- the vehicle API: the orders a vehicle takes and the reports it gives, generated from the simulation library (do not edit by hand);
+- the vehicle API: the orders a vehicle takes and the reports it gives, generated from the vehicle contract's definition file (do not edit by hand);
 - maritime sensing: ranges, water column, sonar, acoustic positioning and acoustic link events, IMU and actuator responses;
 - bridge diagnostics: the status messages of the bridge between ROS 2 and a vehicle's own protocol.
 
@@ -37,10 +37,10 @@ more_interfaces/
 ├── srv/        # service definitions (vehicle API)
 ├── action/     # action definitions
 ├── cmake/      # interface_files.cmake: the list of generated files (written by the generator)
-├── tools/      # generate_interfaces.py: the vehicle-API generator
+├── tools/      # generate_interfaces.py: the vehicle-API generator; export_definition.py: the one-time export of the definition file
 ├── test/       # round-trip tests of every type; tests of the generator
 ├── docker/     # build and test environment (ROS 2 Lyrical)
-└── GENERATED_FROM   # library version the generated files come from
+└── GENERATED_FROM   # the contract commit and the sha256 of the definition file the generated files come from
 ```
 
 ## 2. Prerequisites
@@ -189,7 +189,7 @@ Then include the header:
 ### Vehicle API (generated, do not edit by hand)
 
 63 messages, 4 services (`SendOrder`, `CheckOrder`, `ValidateOrder`, `Describe`) and 1 action (`ExecutePlan`, definition only), written by
-`tools/generate_interfaces.py` from the order and report classes of the simulation library `more_generic_models`. The files of this group are the ones
+`tools/generate_interfaces.py` from the vehicle API definition file `data/vehicle_api.yaml` of the `more_vehicle_contract` repository. The files of this group are the ones
 listed in `cmake/interface_files.cmake`.
 
 - One message per order, manoeuvre and report class of the library, field names unchanged. Reports carry
@@ -204,14 +204,17 @@ listed in `cmake/interface_files.cmake`.
   library's default. In a report there is no optional field: a plain `float64` or a fixed-size array, and absence is NaN (the one bounded array is the
   covariance of a sensor reading, whose size follows the sensor kind). Fields without library metadata say `GAP` in the comment. The generator can list both kinds with `--report-dir <folder>`; the lists are not part of the package.
 
-Regenerate with the library installed (the version is in `tools/requirements.txt`):
+Regenerate from a checkout of the contract (needs only `pyyaml`; the generator imports neither the simulation library nor the contract package):
 
 ```bash
-python tools/generate_interfaces.py           # write msg/, srv/, action/, cmake/, GENERATED_FROM
-python tools/generate_interfaces.py --check   # write nothing; exit 1 when a committed file differs
+python tools/generate_interfaces.py --definition <contract>/more_vehicle_contract/data/vehicle_api.yaml --contract-commit <commit of the contract that holds the file>
+python tools/generate_interfaces.py --definition <path> --check   # write nothing; exit 1 when a committed file differs (the first comment line is not compared)
 ```
 
-The library's version is read from the `pyproject.toml` beside the imported package, else from the installed distribution, and followed by its commit (first 8 characters: the environment variable `MGM_COMMIT`, else the git checkout beside the package, else the installer's record). `GENERATED_FROM` and the header of every generated file state it. `test/test_consistency.py` regenerates from the installed library and requires the committed files to be identical, so the library at the version in `GENERATED_FROM` reproduces them exactly. The generator only writes and removes the files it listed itself; the hand-written files are never touched.
+`GENERATED_FROM` names the contract commit and the sha256 of the definition file; the first line of every generated file names the commit. This repository keeps
+no copy of the definition: a change of the vehicle API is a change of that file on a contract branch, then a regeneration here, then a tag. The generator
+only writes and removes the files it listed itself; the hand-written files are never touched. `tools/export_definition.py` wrote the definition file once
+from the simulation library at the commit the types had been generated from before; it is kept as the record of that mapping and is not part of a normal change.
 
 ### Maritime sensing (hand-written)
 
@@ -233,8 +236,8 @@ this package. It is the repository `more_vehicle_contract`. This package only de
 docker/run.sh build      # the image (ROS 2 Lyrical, pinned by digest)
 docker/run.sh test       # colcon build, then the tests: every message and service round-trips through the serialisation
 
-The generator tests need the simulation library the interfaces are generated from. With the library importable, enable them with
-`colcon build --packages-select more_interfaces --cmake-args -DMORE_INTERFACES_GENERATOR_TESTS=ON`, or run `pytest test/test_consistency.py test/test_defaults.py test/test_metadata.py`.
+The generator tests need the definition file: set `VEHICLE_API_DEFINITION` to it (default: `../more_vehicle_contract/more_vehicle_contract/data/vehicle_api.yaml`). Enable them with
+`colcon build --packages-select more_interfaces --cmake-args -DMORE_INTERFACES_GENERATOR_TESTS=ON`, or run `pytest test/test_definition_source.py test/test_definition_rules.py`; `test/test_metadata.py` tests the one-time export and runs only where the simulation library is importable.
 ```
 
 The package is built and tested on ROS 2 Jazzy and on ROS 2 Lyrical Luth; the interfaces use only standard types.

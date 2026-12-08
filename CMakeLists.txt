@@ -61,10 +61,10 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
   ament_add_pytest_test(test_interfaces test/test_interfaces.py)
 
-  # The generator tests need the installed simulation library the interfaces are generated from (see README).
+  # The generator tests need the vehicle API definition file (see README).
   option(MORE_INTERFACES_GENERATOR_TESTS "Run the tests of tools/generate_interfaces.py" OFF)
   if(MORE_INTERFACES_GENERATOR_TESTS)
-    foreach(generator_test consistency defaults metadata)
+    foreach(generator_test definition_source definition_rules metadata)
       ament_add_pytest_test(generator_${generator_test} ${CMAKE_CURRENT_SOURCE_DIR}/test/test_${generator_test}.py
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/test)
     endforeach()
