@@ -1,2 +1,4 @@
+pyyaml
+# only for tools/export_definition.py (the one-time export):
 more_generic_models==0.1.0
 numpy
