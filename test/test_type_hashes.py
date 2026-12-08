@@ -20,15 +20,22 @@ def _install(root, entries):
     return root / "share" / "more_interfaces"
 
 
+LISTING = ('list(APPEND INTERFACE_FILES "msg/Abort.msg")\nlist(APPEND INTERFACE_FILES "srv/Claim.srv")\n')
 ENTRIES = [("msg", "Abort", [("more_interfaces/msg/Abort", "RIHS01_aa")]),
            ("srv", "Claim", [("more_interfaces/srv/Claim", "RIHS01_bb"), ("more_interfaces/srv/Claim_Request", "RIHS01_cc"), ("builtin_interfaces/msg/Time", "RIHS01_tt")])]
+
+
+def _listing(tmp_path, text=LISTING):
+    p = tmp_path / "interface_files.cmake"
+    p.write_text(text)
+    return str(p)
 
 
 def test_the_file_lists_each_type_of_the_package_once_sorted(tool, tmp_path):
     share = _install(tmp_path / "a", ENTRIES)
     assert tool.collect(share) == {"more_interfaces/msg/Abort": "RIHS01_aa", "more_interfaces/srv/Claim": "RIHS01_bb", "more_interfaces/srv/Claim_Request": "RIHS01_cc"}
     out = tmp_path / "type_hashes.yaml"
-    assert tool.main(["--share", str(share), "--out", str(out)]) == 0
+    assert tool.main(["--share", str(share), "--out", str(out), "--listing", _listing(tmp_path)]) == 0
     text = out.read_text()
     assert text.index("Abort") < text.index("Claim:") < text.index("Claim_Request")
 
@@ -36,13 +43,20 @@ def test_the_file_lists_each_type_of_the_package_once_sorted(tool, tmp_path):
 def test_check_passes_on_the_same_hashes_and_names_the_difference(tool, tmp_path, capsys):
     share = _install(tmp_path / "a", ENTRIES)
     out = tmp_path / "type_hashes.yaml"
-    tool.main(["--share", str(share), "--out", str(out)])
+    tool.main(["--share", str(share), "--out", str(out), "--listing", _listing(tmp_path)])
     assert tool.main(["--share", str(share), "--out", str(out), "--check"]) == 0
     other = _install(tmp_path / "b", [("msg", "Abort", [("more_interfaces/msg/Abort", "RIHS01_zz")]), ENTRIES[1]])
     assert tool.main(["--share", str(other), "--out", str(out), "--check"]) == 1
     assert "more_interfaces/msg/Abort" in capsys.readouterr().out
     fewer = _install(tmp_path / "c", ENTRIES[1:])
     assert tool.main(["--share", str(fewer), "--out", str(out), "--check"]) == 1
+
+
+def test_record_refuses_a_partial_build_and_names_what_is_missing(tool, tmp_path, capsys):
+    share = _install(tmp_path / "a", ENTRIES[:1])
+    out = tmp_path / "type_hashes.yaml"
+    assert tool.main(["--share", str(share), "--out", str(out), "--listing", _listing(tmp_path)]) == 1
+    assert "more_interfaces/srv/Claim" in capsys.readouterr().out and not out.exists()
 
 
 def test_check_does_not_write(tool, tmp_path):

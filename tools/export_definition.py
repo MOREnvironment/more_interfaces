@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Write the vehicle API definition file once, from the simulation library at the commit the types were last generated from.
+"""Documents the one-time export only: the definition file has since been edited by hand in the contract (records, services, envelope fields and texts that no library class
+has), so running this tool again would not give the present file. The form of the present file is described by the generator (``generate_interfaces.py``) and by
+the contract README; the HEADER below is the header of the file as first exported.
+
+Write the vehicle API definition file once, from the simulation library at the commit the types were last generated from.
 
 This is the one place that reads the simulation library (``more_generic_models``, imported as an installed or unpacked package). It maps each order,
 manoeuvre and report class to the records of ``vehicle_api.yaml`` (the file the contract keeps in ``data/``) and writes that file. After the export the generator
