@@ -42,6 +42,7 @@ UNION_KEYS = {"name", "doc", "selector", "selector_text", "members"}
 SERVICE_KEYS = {"name", "doc", "request", "response"}
 ACTION_KEYS = {"name", "doc", "goal", "result", "feedback"}
 TOP_KEYS = {"frame_note", "messages", "unions", "services", "actions"}
+OPTIONAL_TOP_KEYS = {"limits"}       # read by the contract (deployment parameters of its server); no type comes from it
 
 
 class DefinitionError(ValueError):
@@ -100,7 +101,7 @@ def read_definition(path) -> tuple:
     if not data.isascii():
         raise DefinitionError("the definition file must be ASCII")
     d = yaml.safe_load(data)
-    _only(d, TOP_KEYS, "definition")
+    _only(d, TOP_KEYS | OPTIONAL_TOP_KEYS, "definition")
     missing = TOP_KEYS - set(d)
     if missing:
         raise DefinitionError(f"definition: missing {sorted(missing)}")
