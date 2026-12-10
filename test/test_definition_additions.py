@@ -96,7 +96,7 @@ def test_the_session_message_and_the_lease_services(files):
 def test_every_report_has_its_session_right_after_the_stream_sequence(files):
     f, d = files
     reports = [m["name"] for m in d["messages"] if "report" in m["roles"]]
-    assert len(reports) == 27
+    assert len(reports) == 28
     for name in reports:
         names = [n for _, n, _, _ in sections(f[f"msg/{name}.msg"])[0]]
         i = names.index("stream_seq")
