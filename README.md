@@ -197,7 +197,7 @@ Then include the header:
 
 ### Vehicle API (generated, do not edit by hand)
 
-68 messages, 7 services (`SendOrder`, `CheckOrder`, `ValidateOrder`, `Describe`, `Claim`, `Renew`, `Release`) and 1 action (`ExecutePlan`, definition only), written by
+72 messages, 7 services (`SendOrder`, `CheckOrder`, `ValidateOrder`, `Describe`, `Claim`, `Renew`, `Release`) and 1 action (`ExecutePlan`, definition only), written by
 `tools/generate_interfaces.py` from the vehicle API definition file `data/vehicle_api.yaml` of the `more_vehicle_contract` repository. The files of this group are the ones
 listed in `cmake/interface_files.cmake`.
 
