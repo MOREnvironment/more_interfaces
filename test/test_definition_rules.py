@@ -37,7 +37,7 @@ def test_order_reference_is_required_and_first(d):
 
 def test_a_report_starts_with_its_t_and_keeps_only_ros_side_fields_in_the_envelope(d):
     reports = [m for m in d["messages"] if "report" in m["roles"]]
-    assert len(reports) == 27
+    assert len(reports) == 28
     for m in reports:
         assert m["fields"][0]["name"] == "t" and m["fields"][0].get("required"), m["name"]
         names = [f["name"] for f in m.get("envelope", [])]
