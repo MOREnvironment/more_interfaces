@@ -42,10 +42,11 @@ def test_the_transport_record(files):
                                                       ("float64", "period_s"), ("int64", "max_size_bytes")]
 
 
-def test_the_capabilities_state_the_window_and_the_transports_just_before_the_order_id(files):
+def test_the_capabilities_state_the_window_the_transports_and_the_references_just_before_the_order_id(files):
     got = fields(files["msg/CapabilitiesReport.msg"])
-    assert got[-5:] == [("float64", "max_age"), ("float64", "max_future"), ("LinkTransport[]", "link_transports"), ("LinkPeer[]", "link_peers"),
-                        ("uint32", "order_id")]
+    assert got[-9:] == [("float64", "max_age"), ("float64", "max_future"), ("LinkTransport[]", "link_transports"), ("LinkPeer[]", "link_peers"),
+                        ("ReferenceAxes[]", "references"), ("float64", "reference_timeout"), ("string", "reference_fallback"),
+                        ("float64", "reference_default_speed"), ("uint32", "order_id")]
 
 
 def test_the_peer_orders_are_messages_of_their_own_and_members_of_the_union(files):
