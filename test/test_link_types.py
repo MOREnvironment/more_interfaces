@@ -28,7 +28,7 @@ def test_the_order_is_a_message_of_its_own_and_a_member_of_the_union(files):
 def test_the_link_report_carries_the_bytes_last(files):
     got = fields(files["msg/LinkReport.msg"])
     assert got[-1] == ("uint8[]", "payload")
-    assert [n for _, n in got] == ["header", "stream_seq", "session_id", "t", "link", "peer", "kind", "seq", "size_bytes", "snr_db", "arrival", "payload"]
+    assert [n for _, n in got] == ["header", "stream_seq", "session_id", "t", "link", "peer", "kind", "seq", "size_bytes", "snr_db", "arrival", "rssi_db", "integrity", "payload"]
 
 
 def test_the_sent_report_ends_with_the_order_id(files):
@@ -44,19 +44,39 @@ def test_the_transport_record(files):
 
 def test_the_capabilities_state_the_window_and_the_transports_just_before_the_order_id(files):
     got = fields(files["msg/CapabilitiesReport.msg"])
-    assert got[-4:] == [("float64", "max_age"), ("float64", "max_future"), ("LinkTransport[]", "link_transports"), ("uint32", "order_id")]
+    assert got[-5:] == [("float64", "max_age"), ("float64", "max_future"), ("LinkTransport[]", "link_transports"), ("LinkPeer[]", "link_peers"),
+                        ("uint32", "order_id")]
+
+
+def test_the_peer_orders_are_messages_of_their_own_and_members_of_the_union(files):
+    assert fields(files["msg/RequestPeerReport.msg"]) == [("string", "link"), ("string", "peer"), ("string", "mode"), ("float64", "period_s")]
+    assert fields(files["msg/RangePeer.msg"]) == [("string", "link"), ("string", "peer")]
+    names = [n for _, n in fields(files["msg/Order.msg"])]
+    assert "range_peer" in names and "request_peer_report" in names
+
+
+def test_the_range_report_ends_with_the_order_id(files):
+    assert fields(files["msg/RangeReport.msg"]) == [
+        ("std_msgs/Header", "header"), ("uint64", "stream_seq"), ("uint64", "session_id"), ("float64", "t"), ("string", "link"), ("string", "peer"),
+        ("float64", "range_m"), ("float64", "travel_time_s"), ("string", "outcome"), ("uint32", "order_id")]
+
+
+def test_the_peer_record_and_the_text_of_a_setting(files):
+    assert fields(files["msg/LinkPeer.msg"]) == [("string", "link"), ("string", "peer")]
+    assert fields(files["msg/KeyValue.msg"]) == [("string", "key"), ("float64", "value"), ("string", "text")]
 
 
 def test_every_generated_file_is_listed_for_the_build(files):
     listing = files["cmake/interface_files.cmake"]
-    for name in ("SendLinkMessage", "LinkSentReport", "LinkTransport"):
+    for name in ("SendLinkMessage", "LinkSentReport", "LinkTransport", "RequestPeerReport", "RangePeer", "RangeReport", "LinkPeer"):
         assert f'"msg/{name}.msg"' in listing
 
 
 def test_the_committed_files_are_the_generated_ones(files):
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
-    for name in ("SendLinkMessage", "LinkSentReport", "LinkTransport", "LinkReport", "CapabilitiesReport", "Order"):
+    for name in ("SendLinkMessage", "LinkSentReport", "LinkTransport", "LinkReport", "CapabilitiesReport", "Order", "RequestPeerReport", "RangePeer",
+                 "RangeReport", "LinkPeer", "KeyValue"):
         path = root / "msg" / f"{name}.msg"
         assert path.exists(), f"msg/{name}.msg is not committed"
         assert path.read_text().split("\n", 1)[1] == files[f"msg/{name}.msg"].split("\n", 1)[1], f"msg/{name}.msg differs from the generated file"

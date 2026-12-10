@@ -96,7 +96,7 @@ def test_the_session_message_and_the_lease_services(files):
 def test_every_report_has_its_session_right_after_the_stream_sequence(files):
     f, d = files
     reports = [m["name"] for m in d["messages"] if "report" in m["roles"]]
-    assert len(reports) == 26
+    assert len(reports) == 27
     for name in reports:
         names = [n for _, n, _, _ in sections(f[f"msg/{name}.msg"])[0]]
         i = names.index("stream_seq")
@@ -117,7 +117,8 @@ def test_the_reports_that_answer_an_order_by_echo_carry_its_id_as_a_normal_field
 def test_the_library_fields_of_the_proposals(files):
     f, _ = files
     cap = typed(sections(f["msg/CapabilitiesReport.msg"])[0])
-    assert cap[-5:] == [("string[]", "not_modelled"), ("float64", "max_age"), ("float64", "max_future"), ("LinkTransport[]", "link_transports"), ("uint32", "order_id")]
+    assert cap[-6:] == [("string[]", "not_modelled"), ("float64", "max_age"), ("float64", "max_future"), ("LinkTransport[]", "link_transports"),
+                         ("LinkPeer[]", "link_peers"), ("uint32", "order_id")]
     part = typed(sections(f["msg/PartStateReport.msg"])[0])
     i = part.index(("float64", "value"))
     assert part[i:i + 3] == [("float64", "value"), ("float64", "bound"), ("string", "unit")]
