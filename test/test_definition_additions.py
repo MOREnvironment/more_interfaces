@@ -62,8 +62,9 @@ def test_the_order_services_carry_the_validity_and_the_session(files):
         assert "except Abort and the order kinds the contract's rows list as needing no claim" in f[f"srv/{n}.srv"]
         assert "never refused for its stamp or window, and never held" in f[f"srv/{n}.srv"]
     assert "empty: no token, and the order is refused with code not_owner" in f["srv/SendOrder.srv"]
+    assert "empty: judged without the claim check" in f["srv/CheckOrder.srv"]
+    assert "the order needs the claim like SendOrder: an empty token, another token or no holder is refused with code not_owner" in f["srv/ValidateOrder.srv"]
     for n in ("ValidateOrder", "CheckOrder"):
-        assert "empty: judged without the claim check" in f[f"srv/{n}.srv"]
         assert "stamp" not in [x[1] for x in sections(f[f"srv/{n}.srv"])[0]], "the validity is the record, not a Time and a Duration"
 
 
