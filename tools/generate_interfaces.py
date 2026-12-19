@@ -34,11 +34,11 @@ ABSENCE = {
     "absent_array": "absent: every entry NaN, {meaning}",
     "absent_scalar": "absent: {library_default}, {meaning}",
 }
-FIELD_KEYS = {"type", "name", "required", "default", "absence", "shape", "unit", "frame", "text", "gap", "after"}
+FIELD_KEYS = {"type", "name", "required", "default", "absence", "shape", "unit", "frame", "text", "gap", "after", "mapping"}
 ABSENCE_KEYS = {"kind", "meaning", "when_unset", "library_default"}
 MESSAGE_KEYS = {"name", "roles", "from_tuple_of", "doc", "frame_note", "envelope", "fields"}
 ROLES = ("order", "maneuver", "report", "record", "entry")
-UNION_KEYS = {"name", "doc", "selector", "selector_text", "members"}
+UNION_KEYS = {"name", "doc", "selector", "selector_text", "members", "extension", "extension_members"}
 SERVICE_KEYS = {"name", "doc", "request", "response"}
 ACTION_KEYS = {"name", "doc", "goal", "result", "feedback"}
 TOP_KEYS = {"frame_note", "messages", "unions", "services", "actions"}
@@ -225,6 +225,8 @@ def msg_text(m, frame_note, source) -> str:
 
 def union_text(u, frame_note, source) -> str:
     fields = [{"type": "string", "name": u["selector"], "text": u["selector_text"]}] + [{"type": f"{n}[<=1]", "name": snake(n)} for n in u["members"]]
+    if u.get("extension"):
+        fields.append({"type": f"{u['extension']}[<=1]", "name": "extension"})
     return msg_text({"name": u["name"], "doc": u["doc"], "fields": fields}, frame_note, source)
 
 

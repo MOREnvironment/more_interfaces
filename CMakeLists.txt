@@ -12,6 +12,8 @@ find_package(builtin_interfaces REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(geographic_msgs REQUIRED)
+find_package(diagnostic_msgs REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 
 # Vehicle API: written by tools/generate_interfaces.py together with the files themselves (do not edit by hand).
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/interface_files.cmake)
@@ -49,6 +51,8 @@ rosidl_generate_interfaces(${PROJECT_NAME}
     std_msgs
     geometry_msgs
     geographic_msgs
+    diagnostic_msgs
+    rcl_interfaces
 )
 
 if(BUILD_TESTING)
@@ -77,6 +81,8 @@ ament_export_dependencies(
   std_msgs
   geometry_msgs
   geographic_msgs
+  diagnostic_msgs
+  rcl_interfaces
 )
 
 ament_package()
