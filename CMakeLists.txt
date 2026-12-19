@@ -18,12 +18,8 @@ find_package(rcl_interfaces REQUIRED)
 # Vehicle API: written by tools/generate_interfaces.py together with the files themselves (do not edit by hand).
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/interface_files.cmake)
 
-# Maritime sensing and the bridge diagnostics: written by hand.
+# Maritime sensing: written by hand.
 set(HAND_WRITTEN_FILES
-  "msg/BridgeLinkStatus.msg"
-  "msg/CommandRefused.msg"
-  "msg/FleetRegistry.msg"
-  "msg/FleetSystem.msg"
   "msg/RangeInterval.msg"
   "msg/RangeMeasurement.msg"
   "msg/SonarInfo.msg"

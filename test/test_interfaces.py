@@ -18,7 +18,7 @@ ALL_TYPES = sorted([f"more_interfaces/msg/{p.stem}" for p in (SHARE / "msg").glo
                    + [f"more_interfaces/srv/{p.stem}" for p in (SHARE / "srv").glob("*.srv")]
                    + [f"more_interfaces/action/{p.stem}" for p in (SHARE / "action").glob("*.action")])
 # The interfaces older than the vehicle contract are not under the naming and comment tests.
-OLDER = {"BridgeLinkStatus", "CommandRefused", "FleetRegistry", "FleetSystem"}
+OLDER = set()
 
 
 def resolve(type_name):

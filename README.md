@@ -4,8 +4,7 @@
 adds to the standard [`common_interfaces`](https://github.com/ros2/common_interfaces) every custom type the project needs and standard ROS 2 does not have:
 
 - the vehicle API: the orders a vehicle takes and the reports it gives, generated from the vehicle contract's definition file (do not edit by hand);
-- maritime sensing: ranges, water column, sonar, acoustic positioning and text and transmit-status messages;
-- bridge diagnostics: the status messages of the bridge between ROS 2 and a vehicle's own protocol.
+- maritime sensing: ranges, water column, sonar, acoustic positioning and text and transmit-status messages.
 
 It builds on ROS 2 Jazzy and Lyrical.
 
@@ -227,10 +226,6 @@ from the simulation library at the commit the types had been generated from befo
 ### Maritime sensing (hand-written)
 
 `WaterColumn`, `RangeMeasurement`, `RangeInterval`, `SwathFootprint`, `SonarInfo`, `UsblFix`, `TxStatus`, `TextMessage`.
-
-### Bridge diagnostics (hand-written)
-
-`BridgeLinkStatus`, `CommandRefused`, `FleetRegistry`, `FleetSystem`: the status and refusal messages of the bridge between ROS 2 and a vehicle's own protocol.
 
 ### Where the contract lives
 
