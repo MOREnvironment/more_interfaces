@@ -51,11 +51,13 @@ if(BUILD_TESTING)
   set(ament_cmake_pep257_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
   ament_add_pytest_test(test_interfaces test/test_interfaces.py)
+  ament_add_pytest_test(type_hashes ${CMAKE_CURRENT_SOURCE_DIR}/test/test_type_hashes.py
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/test)
 
   # The generator tests need the vehicle API definition file (see README).
   option(MORE_INTERFACES_GENERATOR_TESTS "Run the tests of tools/generate_interfaces.py" OFF)
   if(MORE_INTERFACES_GENERATOR_TESTS)
-    foreach(generator_test definition_source definition_rules metadata)
+    foreach(generator_test definition_source definition_rules definition_additions link_types metadata)
       ament_add_pytest_test(generator_${generator_test} ${CMAKE_CURRENT_SOURCE_DIR}/test/test_${generator_test}.py
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/test)
     endforeach()

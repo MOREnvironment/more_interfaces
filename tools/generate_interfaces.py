@@ -35,6 +35,7 @@ ABSENCE = {
     "absent_scalar": "absent: {library_default}, {meaning}",
 }
 FIELD_KEYS = {"type", "name", "required", "default", "absence", "shape", "unit", "frame", "text", "gap", "after", "mapping"}
+MAPPINGS = {"parameter"}       # the words of the field key `mapping`
 ABSENCE_KEYS = {"kind", "meaning", "when_unset", "library_default"}
 MESSAGE_KEYS = {"name", "roles", "from_tuple_of", "doc", "frame_note", "envelope", "fields"}
 ROLES = ("order", "maneuver", "report", "record", "entry")
@@ -87,6 +88,8 @@ def _fields(raw, where):
         if f["name"] in names:
             raise DefinitionError(f"{at}: the field {f['name']!r} is written twice")
         names.add(f["name"])
+        if "mapping" in f and f["mapping"] not in MAPPINGS:
+            raise DefinitionError(f"{at}: mapping {f['mapping']!r} is not one of {sorted(MAPPINGS)}")
         a = f.get("absence")
         if a is not None:
             _only(a, ABSENCE_KEYS, f"{at} absence")
@@ -131,6 +134,11 @@ def read_definition(path) -> tuple:
         for member in u["members"]:
             if member not in messages:
                 raise DefinitionError(f"union {u['name']}: member {member!r} is no message")
+        if u.get("extension") is not None and u["extension"] not in messages:
+            raise DefinitionError(f"union {u['name']}: the spare place {u['extension']!r} is no message")
+        for member in u.get("extension_members") or []:
+            if member not in messages:
+                raise DefinitionError(f"union {u['name']}: extension member {member!r} is no message")
     named = set()
     for s in d["services"]:
         _only(s, SERVICE_KEYS, f"service {s.get('name')}")

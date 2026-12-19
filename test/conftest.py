@@ -33,7 +33,7 @@ def load_tool(name):
 @pytest.fixture(scope="session")
 def exporter():
     pytest.importorskip("numpy")
-    pytest.importorskip("more_generic_models")        # the exporter reads the library once; without it its tests are left out
+    pytest.importorskip("more_generic_models.vehicle_api.messages")        # the exporter reads this module of the library once; without it its tests are left out
     return load_tool("export_definition")
 
 

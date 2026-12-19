@@ -186,3 +186,39 @@ def test_second_round_texts(files):
     assert "height_above_ellipsoid" in sp and "``start_z`` empty" in sp and "NaN" not in sp
     sk = f["msg/StationKeeping.msg"].split("float64 ")[0]
     assert "NaN" not in sk and "empty" in sk
+
+
+REMOVED = ("ExecutePlan", "CheckOrder", "KeyValue", "NameValue", "CalibrateIMU", "AcousticLinkEvent", "AllocatorResponse", "ConsumerLatency", "FinsResponse", "IMU",
+           "QuaternionNed", "RuntimeStats", "ThrusterResponse", "BridgeLinkStatus", "CommandRefused", "FleetRegistry", "FleetSystem")
+
+
+def test_the_removed_types_are_gone_from_the_package_and_the_hash_table():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    on_disk = {p.stem for kind in ("msg", "srv", "action") for p in (root / kind).glob("*.*")}
+    recorded = {line.split(":")[0].strip().rsplit("/", 1)[1] for line in (root / "type_hashes.yaml").read_text().splitlines() if line.startswith("  more_interfaces/")}
+    listed = (root / "CMakeLists.txt").read_text() + (root / "cmake" / "interface_files.cmake").read_text()
+    for name in REMOVED:
+        assert name not in on_disk, f"{name} is still a file of the package"
+        assert name not in recorded, f"{name} still has a recorded hash"
+        assert f"/{name}." not in listed, f"{name} is still listed for the build"
+
+
+def test_order_and_maneuver_end_with_the_extension_slot(files):
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    for name in ("Order", "Maneuver"):
+        for fields in (typed(sections(files[0][f"msg/{name}.msg"])[0]), typed(sections((root / "msg" / f"{name}.msg").read_text())[0])):
+            assert fields[-1] == ("Extension[<=1]", "extension"), name
+            assert ("Extension[<=1]", "extension") not in fields[:-1]
+
+
+def test_the_four_mapping_fields_have_the_standard_parameter_type(files):
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    d = files[1]
+    mapped = sorted((m["name"], f["name"]) for m in d["messages"] for f in m["fields"] if f.get("mapping") == "parameter")
+    assert mapped == [("PartAction", "settings"), ("PayloadStateReport", "settings"), ("SensorReadingReport", "values"), ("SetPayload", "settings")]
+    for name, field in mapped:
+        for text in (files[0][f"msg/{name}.msg"], (root / "msg" / f"{name}.msg").read_text()):
+            assert ("rcl_interfaces/Parameter[]", field) in typed(sections(text)[0]), f"{name}.{field}"

@@ -63,3 +63,14 @@ def test_check_does_not_write(tool, tmp_path):
     share = _install(tmp_path / "a", ENTRIES)
     out = tmp_path / "type_hashes.yaml"
     assert tool.main(["--share", str(share), "--out", str(out), "--check"]) == 1 and not out.exists()
+
+
+def test_the_recorded_hashes_are_the_ones_of_this_build(tool, capsys):
+    """A type changed without recording its hash again fails the build: the build's own share folder is checked against ``type_hashes.yaml``."""
+    from pathlib import Path
+    ament = pytest.importorskip("ament_index_python.packages")
+    try:
+        share = Path(ament.get_package_share_directory("more_interfaces"))
+    except ament.PackageNotFoundError:
+        pytest.skip("more_interfaces is not installed")
+    assert tool.main(["--share", str(share), "--check"]) == 0, capsys.readouterr().out

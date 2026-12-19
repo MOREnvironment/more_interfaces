@@ -1,6 +1,6 @@
 # ✉️ MORE Interfaces
 
-`more_interfaces` is the one ROS 2 interface package of the project. It holds messages, services and actions only (no code, no topic names) and
+`more_interfaces` is the one ROS 2 interface package of the project. It holds messages and services only (no code, no topic names) and
 adds to the standard [`common_interfaces`](https://github.com/ros2/common_interfaces) every custom type the project needs and standard ROS 2 does not have:
 
 - the vehicle API: the orders a vehicle takes and the reports it gives, generated from the vehicle contract's definition file (do not edit by hand);
@@ -34,7 +34,6 @@ more_interfaces/
 ├── package.xml
 ├── msg/        # message definitions (generated and hand-written)
 ├── srv/        # service definitions (vehicle API)
-├── action/     # action definitions
 ├── cmake/      # interface_files.cmake: the list of generated files (written by the generator)
 ├── tools/      # generate_interfaces.py: the vehicle-API generator; export_definition.py: the one-time export of the definition file;
 │               # record_type_hashes.py: writes type_hashes.yaml from a build and checks a build against it
@@ -196,7 +195,7 @@ Then include the header:
 
 ### Vehicle API (generated, do not edit by hand)
 
-79 messages and 6 services (`SendOrder`, `ValidateOrder`, `Describe`, `Claim`, `Renew`, `Release`), no action, written by
+79 generated messages (87 in the package with the 8 written by hand) and 6 services (`SendOrder`, `ValidateOrder`, `Describe`, `Claim`, `Renew`, `Release`), no action, written by
 `tools/generate_interfaces.py` from the vehicle API definition file `data/vehicle_api.yaml` of the `more_vehicle_contract` repository. The files of this group are the ones
 listed in `cmake/interface_files.cmake`.
 

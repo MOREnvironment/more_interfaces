@@ -108,3 +108,28 @@ def test_a_message_field_missing_from_the_file_changes_the_output(generator, def
     before = generator.generate(d, "x")
     d["messages"][0]["fields"] = d["messages"][0]["fields"][:-1]
     assert generator.generate(d, "x") != before
+
+
+def test_the_generator_refuses_a_spare_place_or_a_mapping_the_definition_does_not_support(generator, definition, tmp_path):
+    import copy
+
+    import pytest
+    import yaml
+    base, _ = generator.read_definition(definition)
+
+    def spare_place_names_no_message(d):
+        next(u for u in d["unions"] if u.get("extension"))["extension"] = "NoSuchMessage"
+
+    def spare_member_is_no_message(d):
+        next(u for u in d["unions"] if u.get("extension"))["extension_members"] = ["NoSuchMessage"]
+
+    def unknown_mapping_word(d):
+        next(f for m in d["messages"] for f in m["fields"] if f.get("mapping"))["mapping"] = "nonsense"
+
+    for change in (spare_place_names_no_message, spare_member_is_no_message, unknown_mapping_word):
+        d = copy.deepcopy(base)
+        change(d)
+        path = tmp_path / f"{change.__name__}.yaml"
+        path.write_text(yaml.safe_dump(d))
+        with pytest.raises(generator.DefinitionError):
+            generator.read_definition(path)
