@@ -88,7 +88,8 @@ def test_the_generator_refuses_a_definition_that_contradicts_itself(generator, d
         d["services"].append(dict(d["services"][0]))
 
     def twice_action(d):
-        d["actions"].append(dict(d["actions"][0]))
+        action = {"name": "Twice", "doc": [], "goal": [], "result": [], "feedback": []}
+        d["actions"] += [action, dict(action)]
 
     def placed_after_nothing(d):
         next(m for m in d["messages"] if m.get("envelope"))["envelope"][0]["after"] = "nothing"

@@ -31,10 +31,10 @@ def test_the_link_report_carries_the_bytes_last(files):
     assert [n for _, n in got] == ["header", "stream_seq", "session_id", "t", "link", "peer", "kind", "seq", "size_bytes", "snr_db", "arrival", "rssi_db", "integrity", "payload"]
 
 
-def test_the_sent_report_ends_with_the_order_id(files):
+def test_the_sent_report_ends_with_the_order_id_and_the_reason(files):
     assert fields(files["msg/LinkSentReport.msg"]) == [
         ("std_msgs/Header", "header"), ("uint64", "stream_seq"), ("uint64", "session_id"), ("float64", "t"), ("string", "link"), ("string", "peer"),
-        ("string", "kind"), ("int64", "seq"), ("int64", "size_bytes"), ("string", "outcome"), ("uint32", "order_id")]
+        ("string", "kind"), ("int64", "seq"), ("int64", "size_bytes"), ("string", "outcome"), ("uint32", "order_id"), ("string", "reason")]
 
 
 def test_the_transport_record(files):
@@ -56,15 +56,15 @@ def test_the_peer_orders_are_messages_of_their_own_and_members_of_the_union(file
     assert "range_peer" in names and "request_peer_report" in names
 
 
-def test_the_range_report_ends_with_the_order_id(files):
+def test_the_range_report_ends_with_the_order_id_and_the_reason(files):
     assert fields(files["msg/RangeReport.msg"]) == [
         ("std_msgs/Header", "header"), ("uint64", "stream_seq"), ("uint64", "session_id"), ("float64", "t"), ("string", "link"), ("string", "peer"),
-        ("float64", "range_m"), ("float64", "travel_time_s"), ("string", "outcome"), ("uint32", "order_id")]
+        ("float64", "range_m"), ("float64", "travel_time_s"), ("string", "outcome"), ("uint32", "order_id"), ("string", "reason")]
 
 
 def test_the_peer_record_and_the_text_of_a_setting(files):
     assert fields(files["msg/LinkPeer.msg"]) == [("string", "link"), ("string", "peer")]
-    assert fields(files["msg/KeyValue.msg"]) == [("string", "key"), ("float64", "value"), ("string", "text")]
+    assert ("rcl_interfaces/Parameter[]", "settings") in fields(files["msg/SetPayload.msg"])
 
 
 def test_every_generated_file_is_listed_for_the_build(files):
@@ -77,7 +77,7 @@ def test_the_committed_files_are_the_generated_ones(files):
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
     for name in ("SendLinkMessage", "LinkSentReport", "LinkTransport", "LinkReport", "CapabilitiesReport", "Order", "RequestPeerReport", "RangePeer",
-                 "RangeReport", "LinkPeer", "KeyValue"):
+                 "RangeReport", "LinkPeer"):
         path = root / "msg" / f"{name}.msg"
         assert path.exists(), f"msg/{name}.msg is not committed"
         assert path.read_text().split("\n", 1)[1] == files[f"msg/{name}.msg"].split("\n", 1)[1], f"msg/{name}.msg differs from the generated file"

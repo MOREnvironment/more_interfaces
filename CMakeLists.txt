@@ -20,27 +20,18 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/interface_files.cmake)
 
 # Maritime sensing and the bridge diagnostics: written by hand.
 set(HAND_WRITTEN_FILES
-  "msg/AcousticLinkEvent.msg"
-  "msg/AllocatorResponse.msg"
   "msg/BridgeLinkStatus.msg"
   "msg/CommandRefused.msg"
-  "msg/ConsumerLatency.msg"
-  "msg/FinsResponse.msg"
   "msg/FleetRegistry.msg"
   "msg/FleetSystem.msg"
-  "msg/IMU.msg"
-  "msg/QuaternionNed.msg"
   "msg/RangeInterval.msg"
   "msg/RangeMeasurement.msg"
-  "msg/RuntimeStats.msg"
   "msg/SonarInfo.msg"
   "msg/SwathFootprint.msg"
   "msg/TextMessage.msg"
-  "msg/ThrusterResponse.msg"
   "msg/TxStatus.msg"
   "msg/UsblFix.msg"
   "msg/WaterColumn.msg"
-  "action/CalibrateIMU.action"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

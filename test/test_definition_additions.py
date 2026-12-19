@@ -49,55 +49,50 @@ def test_order_validity_is_a_record_with_a_stamp_and_a_window(files):
 
 def test_the_order_services_carry_the_validity_and_the_session(files):
     f, _ = files
-    send, check, validate = (sections(f[f"srv/{n}.srv"]) for n in ("SendOrder", "CheckOrder", "ValidateOrder"))
+    send, validate = (sections(f[f"srv/{n}.srv"]) for n in ("SendOrder", "ValidateOrder"))
     assert typed(send[0]) == [("Order", "order"), ("OrderValidity", "validity"), ("string", "token")]
-    assert typed(check[0]) == [("Order", "order"), ("OrderValidity", "validity"), ("string", "token")]
     assert typed(validate[0]) == [("Order", "order"), ("OrderValidity", "validity"), ("string", "token")]
     assert typed(send[1]) == [("uint32", "order_id"), ("string", "error"), ("string", "code"), ("uint64", "session_id")]
-    assert typed(check[1]) == [("bool", "takes"), ("string", "reason"), ("string", "code"), ("uint64", "session_id")]
     assert typed(validate[1]) == [("uint32", "order_id"), ("string", "error"), ("string", "code"), ("uint64", "session_id")]
-    for n in ("SendOrder", "CheckOrder", "ValidateOrder"):
-        assert "Describe.clock" in f[f"srv/{n}.srv"], "the request says which clock the stamp is on"
+    for n in ("SendOrder", "ValidateOrder"):
+        assert "wall clock of the sender" in f[f"srv/{n}.srv"], "the request says which clock the stamp is on"
         assert "a request built with default values (stamp 0, valid_for 0) is refused with invalid_field; set valid_for to a duration or to infinity" in f[f"srv/{n}.srv"]
         assert "except Abort and the order kinds the contract's rows list as needing no claim" in f[f"srv/{n}.srv"]
         assert "never refused for its stamp or window, and never held" in f[f"srv/{n}.srv"]
     assert "empty: no token, and the order is refused with code not_owner" in f["srv/SendOrder.srv"]
-    assert "empty: judged without the claim check" in f["srv/CheckOrder.srv"]
     assert "the order needs the claim like SendOrder: an empty token, another token or no holder is refused with code not_owner" in f["srv/ValidateOrder.srv"]
-    for n in ("ValidateOrder", "CheckOrder"):
-        assert "stamp" not in [x[1] for x in sections(f[f"srv/{n}.srv"])[0]], "the validity is the record, not a Time and a Duration"
+    assert "stamp" not in [x[1] for x in sections(f["srv/ValidateOrder.srv"])[0]], "the validity is the record, not a Time and a Duration"
 
 
 def test_describe_says_what_the_backend_is_and_who_holds_it(files):
     f, _ = files
     resp = typed(sections(f["srv/Describe.srv"])[1])
-    assert resp[-12:] == [("string", "contract_version"), ("string", "backend"), ("string", "backend_id"), ("uint64", "session_id"), ("string", "clock"),
-                         ("string", "frame_prefix"), ("bool", "armed"), ("string", "owner"), ("float64", "lease_timeout_s"),
-                         ("string", "lease_state"), ("uint64", "generation"), ("string", "frame_mode")]
-    assert all(w in f["srv/Describe.srv"] for w in ("free", "held", "stopping", "stop_failed"))
-    assert resp[:6] == [("string", "vehicle"), ("string", "model"), ("string[]", "topics"), ("string[]", "report_topics"), ("bool", "has_capabilities"),
-                        ("CapabilitiesReport", "capabilities")]
+    assert resp == [("string", "vehicle"), ("string", "model"), ("string", "contract_version"), ("string", "backend"), ("string", "backend_id"),
+                    ("uint64", "session_id"), ("string", "clock"), ("string", "frame_prefix"), ("string", "frame_mode"), ("float64", "lease_timeout_s"),
+                    ("float64", "stop_timeout_s"), ("diagnostic_msgs/KeyValue[]", "more")]
+    assert "api/status" in f["srv/Describe.srv"], "the live state of the claim is a latched row, not a field"
 
 
 def test_the_session_message_and_the_lease_services(files):
     f, _ = files
     assert typed(sections(f["msg/Session.msg"])[0]) == [("uint64", "session_id"), ("builtin_interfaces/Time", "stamp")]
     claim, renew, release = (sections(f[f"srv/{n}.srv"]) for n in ("Claim", "Renew", "Release"))
-    assert typed(claim[0]) == [("string", "client"), ("bool", "force")]
-    assert typed(claim[1]) == [("bool", "granted"), ("string", "token"), ("uint64", "generation"), ("string", "owner"), ("string", "code"), ("string", "error"), ("string", "lease_state")]
-    assert typed(renew[0]) == [("string", "token")]
-    assert typed(renew[1]) == [("bool", "held"), ("float64", "remaining_s"), ("string", "code"), ("string", "error")]
+    assert typed(claim[0]) == [("string", "client"), ("bool", "force"), ("string", "token"), ("float64", "stamp")]
+    assert typed(claim[1]) == [("bool", "granted"), ("string", "token"), ("uint64", "generation"), ("string", "owner"), ("string", "code"), ("string", "error"),
+                               ("string", "lease_state"), ("float64", "server_time")]
+    assert typed(renew[0]) == [("string", "token"), ("float64", "stamp")]
+    assert typed(renew[1]) == [("bool", "held"), ("float64", "remaining_s"), ("string", "code"), ("string", "error"), ("float64", "server_time")]
     assert "not_owner" in f["srv/Renew.srv"]
     for word in ("stopping", "wait and retry", "stop_failed", "force"):
         assert word in f["srv/Claim.srv"], word
-    assert typed(release[0]) == [("string", "token")]
+    assert typed(release[0]) == [("string", "token"), ("bool", "leave_running")]
     assert typed(release[1]) == [("bool", "released"), ("string", "code"), ("string", "error")]
 
 
 def test_every_report_has_its_session_right_after_the_stream_sequence(files):
     f, d = files
     reports = [m["name"] for m in d["messages"] if "report" in m["roles"]]
-    assert len(reports) == 28
+    assert len(reports) == 30
     for name in reports:
         names = [n for _, n, _, _ in sections(f[f"msg/{name}.msg"])[0]]
         i = names.index("stream_seq")
@@ -131,7 +126,7 @@ def test_the_library_fields_of_the_proposals(files):
 
 def test_the_closed_set_of_refusal_codes_is_named_where_a_code_is_given(files):
     f, _ = files
-    for path in ("msg/OrderReply.msg", "srv/SendOrder.srv", "srv/CheckOrder.srv", "srv/ValidateOrder.srv", "srv/Claim.srv", "srv/Release.srv"):
+    for path in ("msg/OrderReply.msg", "srv/SendOrder.srv", "srv/ValidateOrder.srv", "srv/Claim.srv", "srv/Release.srv"):
         for code in CODES:
             assert code in f[path], (path, code)
 
@@ -162,18 +157,6 @@ def test_the_capabilities_report_names_the_order_kinds_that_end_at_the_reply_in_
     assert names[:5] == [("std_msgs/Header", "header"), ("uint64", "stream_seq"), ("uint64", "session_id"), ("string[]", "end_at_reply"), ("float64", "t")]
 
 
-def test_execute_plan_carries_the_validity_the_token_and_the_session(generator, definition):
-    d, _ = generator.read_definition(definition)
-    text = generator.generate(d, "x")["action/ExecutePlan.action"]
-    goal, result, _fb = sections(text)
-    assert typed(goal) == [("StartPlan", "start"), ("OrderValidity", "validity"), ("string", "token")]
-    assert typed(result)[-2:] == [("uint64", "session_id"), ("string", "code")] and typed(result)[:2]
-    assert "0: none issued" in text and "empty: no token, and the order is refused with code not_owner" in text
-    assert typed(result)[:2] == [("uint32", "order_id"), ("string", "outcome")]
-    assert "a request built with default values (stamp 0, valid_for 0) is refused with invalid_field" in text
-    assert "except Abort and the order kinds the contract's rows list as needing no claim" in text
-
-
 def test_texts_of_the_fix_round(files):
     f, _ = files
     for n in ("FollowPath", "GoToPoint", "Loiter", "Rows", "SpiralProfile", "StationKeeping", "SurfaceAndHold"):
@@ -197,7 +180,7 @@ def test_second_round_texts(files):
     doc = ev.split("string level")[0]
     for w in ("order_refused", "health_changed", "abort", "plan_state", "lease_takeover", "lease_lapse", "stop_failed"):
         assert w in doc, w
-    assert "issued by the server, not the backend" in doc
+    assert "issued by the server" in doc and "lease_rotated" in doc and "vehicle_restarted" in doc
     assert "empty: every kind ends at its echo report" in f["msg/CapabilitiesReport.msg"]
     sp = f["msg/SpiralProfile.msg"].split("float64 ")[0]
     assert "height_above_ellipsoid" in sp and "``start_z`` empty" in sp and "NaN" not in sp

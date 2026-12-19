@@ -4,7 +4,7 @@
 adds to the standard [`common_interfaces`](https://github.com/ros2/common_interfaces) every custom type the project needs and standard ROS 2 does not have:
 
 - the vehicle API: the orders a vehicle takes and the reports it gives, generated from the vehicle contract's definition file (do not edit by hand);
-- maritime sensing: ranges, water column, sonar, acoustic positioning and acoustic link events, IMU and actuator responses;
+- maritime sensing: ranges, water column, sonar, acoustic positioning and text and transmit-status messages;
 - bridge diagnostics: the status messages of the bridge between ROS 2 and a vehicle's own protocol.
 
 It builds on ROS 2 Jazzy and Lyrical.
@@ -150,7 +150,7 @@ ros2 interface list | grep more_interfaces
 To inspect a specific message (example):
 
 ```bash
-ros2 interface show more_interfaces/msg/AllocatorResponse
+ros2 interface show more_interfaces/msg/PlanStateReport
 ```
 
 This should print the field definitions from the corresponding `.msg` file.
@@ -167,9 +167,9 @@ python3 tools/record_type_hashes.py              # writes type_hashes.yaml from 
 In a Python node:
 
 ```python
-from more_interfaces.msg import AllocatorResponse
+from more_interfaces.msg import PlanStateReport
 
-msg = AllocatorResponse()
+msg = PlanStateReport()
 # fill in fields...
 ```
 
@@ -189,7 +189,7 @@ ament_target_dependencies(your_node_target
 Then include the header:
 
 ```cpp
-#include "more_interfaces/msg/allocator_response.hpp"
+#include "more_interfaces/msg/plan_state_report.hpp"
 ```
 
 
@@ -197,7 +197,7 @@ Then include the header:
 
 ### Vehicle API (generated, do not edit by hand)
 
-72 messages, 7 services (`SendOrder`, `CheckOrder`, `ValidateOrder`, `Describe`, `Claim`, `Renew`, `Release`) and 1 action (`ExecutePlan`, definition only), written by
+79 messages and 6 services (`SendOrder`, `ValidateOrder`, `Describe`, `Claim`, `Renew`, `Release`), no action, written by
 `tools/generate_interfaces.py` from the vehicle API definition file `data/vehicle_api.yaml` of the `more_vehicle_contract` repository. The files of this group are the ones
 listed in `cmake/interface_files.cmake`.
 
@@ -206,7 +206,7 @@ listed in `cmake/interface_files.cmake`.
 - Unions `Maneuver` and `Order`: a `kind` string and one `<Type>[<=1]` member per class (rosidl has no polymorphism or recursion). `ValidateOrder` holds
   any order, so it is a service and not a member of `Order`.
 - Records and entries: `PartAction`; a tuple entry of the library is a generated message named by the CamelCase of its entry names (`NorthEast`); a
-  mapping's entry is `KeyValue` or `KeyText`.
+  mapping is a `rcl_interfaces/Parameter[]` (`SetPayload.settings`). `Order` and `Maneuver` end with an `Extension[<=1] extension` slot, for a kind that has no member of its own.
 - Values are the library's: positions are offsets about the reference the record states (`origin_lat`, `origin_lon`, `origin_alt` in a report; a required
   `origin_lat`, `origin_lon` first in every position-bearing order), body vectors FRD, angles in rad, time in s. Units and frames are in the field comments.
   In an order, a field whose default is NaN or inf is an optional field, a bounded array of at most one value (`float64[<=1]`); empty means the
@@ -226,8 +226,7 @@ from the simulation library at the commit the types had been generated from befo
 
 ### Maritime sensing (hand-written)
 
-`WaterColumn`, `RangeMeasurement`, `RangeInterval`, `SwathFootprint`, `SonarInfo`, `UsblFix`, `AcousticLinkEvent`, `TxStatus`, `TextMessage`, `IMU`,
-`QuaternionNed`, `AllocatorResponse`, `FinsResponse`, `ThrusterResponse`, `RuntimeStats`, `ConsumerLatency`; action `CalibrateIMU`.
+`WaterColumn`, `RangeMeasurement`, `RangeInterval`, `SwathFootprint`, `SonarInfo`, `UsblFix`, `TxStatus`, `TextMessage`.
 
 ### Bridge diagnostics (hand-written)
 
