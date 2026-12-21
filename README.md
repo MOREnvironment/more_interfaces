@@ -196,7 +196,7 @@ Then include the header:
 ### Vehicle API (generated, do not edit by hand)
 
 79 generated messages (87 in the package with the 8 written by hand) and 6 services (`SendOrder`, `ValidateOrder`, `Describe`, `Claim`, `Renew`, `Release`), no action, written by
-`tools/generate_interfaces.py` from the vehicle API definition file `data/vehicle_api.yaml` of the `more_vehicle_contract` repository (release 1.0.0, package version 1.0.0). The files of this group are the ones
+`tools/generate_interfaces.py` from the vehicle API definition file `data/vehicle_api.yaml` of the `more_vehicle_contract` repository (release 1.0.1, package version 1.0.1). The files of this group are the ones
 listed in `cmake/interface_files.cmake`.
 
 - One message per order, manoeuvre and report class of the library, field names unchanged. Reports carry

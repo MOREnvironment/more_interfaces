@@ -67,7 +67,7 @@ def test_absence_carries_the_librarys_own_word_and_numbers(d):
                 kinds.setdefault(a["kind"], []).append(a)
                 v = a.get("library_default")
                 assert v is None or isinstance(v, (float, list)), (m["name"], f["name"], v)
-    assert sum("when_unset" not in a for xs in kinds.values() for a in xs) == 6
+    assert sum("when_unset" not in a for xs in kinds.values() for a in xs) == 5
     assert all(a["when_unset"] in ("unchanged", "unbounded", "not_given", "not_available") for xs in kinds.values() for a in xs if "when_unset" in a)
 
 
