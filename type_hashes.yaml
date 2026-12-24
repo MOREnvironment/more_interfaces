@@ -2,6 +2,7 @@
 # Written by tools/record_type_hashes.py; `--check` fails when a build differs. The same file holds on every distribution that is supported.
 types:
   more_interfaces/msg/Abort: RIHS01_36de98294d152a15248263e33b2605447cf39d1a464b9f5f6726f0a366aa670c
+  more_interfaces/msg/AbortPeer: RIHS01_87963e645c91aba72750adeba31d6eeffb3920945d1f8b856e88080cae0bbefb
   more_interfaces/msg/AbortReport: RIHS01_c3a1f443d6012b3127b2f8686491bcadf98d01c520dcc4cd062d342ccf7cd84b
   more_interfaces/msg/ActuatorStateReport: RIHS01_11d15bd5d158080ef0569c2b61216eb30fe2724002e94b6e89f33ea4b4de63ba
   more_interfaces/msg/AidingEventReport: RIHS01_f2e124e6738de193bb01b70e49ea335124fc9828ea79884c78beac66d55231ff
@@ -47,6 +48,7 @@ types:
   more_interfaces/msg/PartStateReport: RIHS01_be0fda995e974fde03c02d3a3c8ffadaaf9741c10ef36b028a0f3e6385cebdc7
   more_interfaces/msg/PathTrackingReport: RIHS01_4b62bff8b378d4efd92ab3467e257894f73866f59dceca6b6c67ed9824cbd614
   more_interfaces/msg/PayloadStateReport: RIHS01_c3ef31427739756ba560f0b87ace7e863fb3063891a4901bc9b52cc795c212ab
+  more_interfaces/msg/PeerAbortReport: RIHS01_71b15db429186d62af68ee95b3afaaea6d592f147f13b45f45865b78fb3a5c77
   more_interfaces/msg/PeriodNamePeriod: RIHS01_995a7ec529a49afa6dbaf8e8e4b0da5b5f1a63c1ce784c39f140423c8fe63663
   more_interfaces/msg/PlanListReply: RIHS01_70977013695fe82f0fde5c0d7f5420b71eee51d354a52e36f9f69105f9c9c434
   more_interfaces/msg/PlanQueryReply: RIHS01_1d9d9a0a7cdaf0c9cd0ec46b1e5587a004170ba2e11c599c0e29dc4fe4ce59d2

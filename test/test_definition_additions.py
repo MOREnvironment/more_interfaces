@@ -92,7 +92,7 @@ def test_the_session_message_and_the_lease_services(files):
 def test_every_report_has_its_session_right_after_the_stream_sequence(files):
     f, d = files
     reports = [m["name"] for m in d["messages"] if "report" in m["roles"]]
-    assert len(reports) == 30
+    assert len(reports) == 31          # 30 of 1.0.0 and PeerAbortReport of 1.1.0
     for name in reports:
         names = [n for _, n, _, _ in sections(f[f"msg/{name}.msg"])[0]]
         i = names.index("stream_seq")
@@ -222,3 +222,17 @@ def test_the_four_mapping_fields_have_the_standard_parameter_type(files):
     for name, field in mapped:
         for text in (files[0][f"msg/{name}.msg"], (root / "msg" / f"{name}.msg").read_text()):
             assert ("rcl_interfaces/Parameter[]", field) in typed(sections(text)[0]), f"{name}.{field}"
+
+
+def test_the_abort_to_a_peer_and_its_report_are_types_of_their_own_and_the_order_union_keeps_its_members(files):
+    f, d = files
+    assert typed(sections(f["msg/AbortPeer.msg"])[0]) == [("string", "link"), ("string", "peer"), ("string", "reason")]
+    assert typed(sections(f["msg/PeerAbortReport.msg"])[0]) == [
+        ("std_msgs/Header", "header"), ("uint64", "stream_seq"), ("uint64", "session_id"), ("float64", "t"), ("string", "link"), ("string", "peer"),
+        ("string", "outcome"), ("bool", "final"), ("uint32", "order_id"), ("string", "reason")]
+    order = typed(sections(f["msg/Order.msg"])[0])
+    assert ("AbortPeer[<=1]", "abort_peer") not in order and order[-1] == ("Extension[<=1]", "extension"), "a kind of a minor travels in the spare place"
+    assert next(u for u in d["unions"] if u["name"] == "Order")["extension_members"] == ["AbortPeer"]
+    text = f["msg/PeerAbortReport.msg"]
+    for word in ("in_progress", "sent", "delivered", "timeout", "error", "unsupported", "nothing more"):
+        assert word in text, word

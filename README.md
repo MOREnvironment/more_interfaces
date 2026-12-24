@@ -195,8 +195,8 @@ Then include the header:
 
 ### Vehicle API (generated, do not edit by hand)
 
-79 generated messages (87 in the package with the 8 written by hand) and 6 services (`SendOrder`, `ValidateOrder`, `Describe`, `Claim`, `Renew`, `Release`), no action, written by
-`tools/generate_interfaces.py` from the vehicle API definition file `data/vehicle_api.yaml` of the `more_vehicle_contract` repository (release 1.0.5, package version 1.0.2). The files of this group are the ones
+81 generated messages (89 in the package with the 8 written by hand) and 6 services (`SendOrder`, `ValidateOrder`, `Describe`, `Claim`, `Renew`, `Release`), no action, written by
+`tools/generate_interfaces.py` from the vehicle API definition file `data/vehicle_api.yaml` of the `more_vehicle_contract` repository (release 1.1.0, package version 1.1.0). The files of this group are the ones
 listed in `cmake/interface_files.cmake`.
 
 - One message per order, manoeuvre and report class of the library, field names unchanged. Reports carry
@@ -205,6 +205,9 @@ listed in `cmake/interface_files.cmake`.
   any order, so it is a service and not a member of `Order`.
 - Records and entries: `PartAction`; a tuple entry of the library is a generated message named by the CamelCase of its entry names (`NorthEast`); a
   mapping is a `rcl_interfaces/Parameter[]` (`SetPayload.settings`). `Order` and `Maneuver` end with an `Extension[<=1] extension` slot, for a kind that has no member of its own.
+- Version 1.1.0 adds two types and changes none: `AbortPeer` (an order: send an abort over a named link to a named peer; it has no member of
+  `Order` and travels in the `extension` slot) and `PeerAbortReport` (its course: `outcome` one of `in_progress`, `sent`, `delivered`, `timeout`,
+  `error`, `unsupported`, and `final`). The hashes of every type of 1.0.x are unchanged (`type_hashes.yaml` gains two lines).
 - Values are the library's: positions are offsets about the reference the record states (`origin_lat`, `origin_lon`, `origin_alt` in a report; a required
   `origin_lat`, `origin_lon` first in every position-bearing order), body vectors FRD, angles in rad, time in s. Units and frames are in the field comments.
   In an order, a field whose default is NaN or inf is an optional field, a bounded array of at most one value (`float64[<=1]`); empty means the
