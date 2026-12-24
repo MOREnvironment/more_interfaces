@@ -12,7 +12,7 @@ manoeuvre and report class to the records of ``vehicle_api.yaml`` (the file the 
 Field types are read from the library's declaration alone: the field's annotation (``float``, ``int``, ``bool``, ``str``, ``tuple[str, ...]``,
 ``tuple[tuple[str, float], ...]``, ``dict[str, float]``, a dataclass) or, where Python cannot say it, the ``elements`` entry of the field's metadata
 (``vector``, ``matrix``, ``square_matrix``, ``records``, ``any_order``, ``open_mapping``); orders come from ``base.order_types()``. A field that can be
-mapped by neither stops the export (an MGM gap is reported, not worked around). A tuple entry gets a message named by its entry types
+mapped by neither stops the export (it is reported as a gap in more_generic_models, not worked around). A tuple entry gets a message named by its entry types
 (CamelCase of the library's ``entry_names``, ``NorthEast``) with those names as fields; a mapping's entry is ``KeyValue`` / ``KeyText``. An ``int`` is ``uint32`` when its unit is ``id``, else ``int64``.
 Absence differs by direction. In an order, a field whose default is NaN or inf is an optional field: ``float64[<=1]``, empty = the
 library's default; an array whose default is all NaN, or None, is ``float64[<=N]``, empty = that default, otherwise the full array. In a report
@@ -58,7 +58,7 @@ FRAME_NOTE = ("Frames: positions NED about the scenario origin (x north, y east)
 STAMP_FIELDS = (("std_msgs/Header", "header"), ("uint64", "stream_seq"), ("float64", "t"))
 SCALARS = {float: "float64", int: "int64", bool: "bool", str: "string"}
 DTYPES = {"float": "float64", "bool": "bool", "str": "string"}
-MGM_MODULES = ("more_generic_models.vehicle_api.messages", "more_generic_models.vehicle_api.plan_reference.messages",
+LIBRARY_MODULES = ("more_generic_models.vehicle_api.messages", "more_generic_models.vehicle_api.plan_reference.messages",
                "more_generic_models.vehicle_api.external_control.messages")
 
 _ASCII = {"×": "x", "→": "->", "—": "-", "–": "-", "≤": "<=", "≥": ">=", "π": "pi", "σ": "sigma", "°": " deg", "²": "^2", "·": "*", "≈": "~", "’": "'"}
@@ -100,7 +100,7 @@ def fnum(v: float) -> str:
 
 # --- reading the library -----------------------------------------------------------------------------------------------------------------------
 def load_library():
-    mods = [importlib.import_module(m) for m in MGM_MODULES]
+    mods = [importlib.import_module(m) for m in LIBRARY_MODULES]
     base = importlib.import_module("more_generic_models.vehicle_api.base")
     plan = importlib.import_module("more_generic_models.vehicle_api.plan_reference.base")
     surf = importlib.import_module("more_generic_models.vehicle_api.external_control.base")
@@ -120,7 +120,7 @@ def library_dir() -> Path:
 
 
 def library_commit() -> str:
-    """The first 8 characters of the library's commit: the environment variable ``MGM_COMMIT``, else the git checkout beside the imported package,
+    """The first 8 characters of the library's commit: the environment variable ``MGM_COMMIT`` (the commit of more_generic_models), else the git checkout beside the imported package,
     else the commit recorded by the installer, else empty."""
     import json
     import os
@@ -264,7 +264,7 @@ def map_type(cls, f, hint, mods, where):
         return f"float64[{len(args)}]", _names_note(f, "components in order")
     if origin is dict and args == (str, float):
         return _pair((str, float), ("key", "value"), where) + "[]", None
-    raise TypeError(f"{where}: annotation {hint!r} has no mapping and no `elements` entry in the library (an MGM gap, not to be worked around here)")
+    raise TypeError(f"{where}: annotation {hint!r} has no mapping and no `elements` entry in the library (a gap in more_generic_models, not worked around here)")
 
 
 ENTRIES = {}
@@ -304,7 +304,7 @@ def field_lines(cls, gaps, skip=("t",), label=None, unknown=None, report=False):
     class_label = label or cls.__name__
     out = []
     hints = typing.get_type_hints(cls)
-    mods = [importlib.import_module(m) for m in MGM_MODULES]
+    mods = [importlib.import_module(m) for m in LIBRARY_MODULES]
     for f in dataclasses.fields(cls):
         if f.name in skip:
             continue
@@ -326,7 +326,7 @@ def field_lines(cls, gaps, skip=("t",), label=None, unknown=None, report=False):
         nonfinite = scalar and default is not None and (math.isnan(default) or math.isinf(default)) if isinstance(default, float) else False
         if optional_array and report:         # a report has no optional field: the fixed array of NaN is the absence
             if dval is None:
-                raise TypeError(f"{where}: a report field with default None (an MGM gap: a report states absence as NaN)")
+                raise TypeError(f"{where}: a report field with default None (a gap in more_generic_models: a report states absence as NaN)")
             meaning = unset_text(f, where, class_label)
             absence = _absence("absent_array", f, meaning)
             OPTIONAL_FIELDS.append(f"{class_label}.{f.name}: {ros}, absent = NaN, {meaning}")
@@ -337,7 +337,7 @@ def field_lines(cls, gaps, skip=("t",), label=None, unknown=None, report=False):
             shown = "None" if dval is None else "[" + ", ".join("nan" if np.isnan(x) else fnum(x) for x in dval) + "]"
             meaning = unset_text(f, where, class_label)
             absence = _absence("optional_array", f, meaning, None if dval is None else [float(x) for x in dval])
-            OPTIONAL_FIELDS.append(f"{class_label}.{f.name}: {ros}, MGM default {shown}, empty = {meaning}")
+            OPTIONAL_FIELDS.append(f"{class_label}.{f.name}: {ros}, library default {shown}, empty = {meaning}")
         if nonfinite and report:
             meaning = unset_text(f, where, class_label)
             absence = _absence("absent_scalar", f, meaning, float(default))
@@ -347,7 +347,7 @@ def field_lines(cls, gaps, skip=("t",), label=None, unknown=None, report=False):
             meaning = unset_text(f, where, class_label)
             ros = "float64[<=1]"
             absence = _absence("optional_scalar", f, meaning, float(default))
-            OPTIONAL_FIELDS.append(f"{class_label}.{f.name}: {ros}, MGM default {fnum(default)}, empty = {meaning}")
+            OPTIONAL_FIELDS.append(f"{class_label}.{f.name}: {ros}, library default {fnum(default)}, empty = {meaning}")
             default = None
         meta = f.metadata
         unit, frame, mdoc = meta.get("unit"), meta.get("frame"), meta.get("doc")
